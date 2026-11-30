@@ -31,8 +31,9 @@ Open the folder as a vault in Obsidian to see the slide images and the folded an
 | L06.2 | [I2C and LM75](<lessons/lecture_06/CMPE453 L06.2 - I2C and LM75.md>) | 13 | [quiz](<lessons/lecture_06/CMPE453 L06.2 - I2C and LM75 - quiz.md>) |
 | L07 | [ADC](<lessons/lecture_07/CMPE453 L07 - ADC.md>) | 36 | [quiz](<lessons/lecture_07/CMPE453 L07 - ADC - quiz.md>) |
 | L08 | [Interrupt handling](<lessons/lecture_08/CMPE453 L08 - Interrupt handling.md>) | 20 | [quiz](<lessons/lecture_08/CMPE453 L08 - Interrupt handling - quiz.md>) |
+| L09 | [Timers and counters](<lessons/lecture_09/CMPE453 L09 - Timers and counters.md>) | 22 | [quiz](<lessons/lecture_09/CMPE453 L09 - Timers and counters - quiz.md>) |
 
-12 lessons, 226 check questions, 263 slide images.
+13 lessons, 248 check questions, 287 slide images.
 
 ## Folders
 
