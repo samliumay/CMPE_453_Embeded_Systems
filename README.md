@@ -32,8 +32,10 @@ Open the folder as a vault in Obsidian to see the slide images and the folded an
 | L07 | [ADC](<lessons/lecture_07/CMPE453 L07 - ADC.md>) | 36 | [quiz](<lessons/lecture_07/CMPE453 L07 - ADC - quiz.md>) |
 | L08 | [Interrupt handling](<lessons/lecture_08/CMPE453 L08 - Interrupt handling.md>) | 20 | [quiz](<lessons/lecture_08/CMPE453 L08 - Interrupt handling - quiz.md>) |
 | L09 | [Timers and counters](<lessons/lecture_09/CMPE453 L09 - Timers and counters.md>) | 22 | [quiz](<lessons/lecture_09/CMPE453 L09 - Timers and counters - quiz.md>) |
+| L10 | [Pulse width modulation](<lessons/lecture_10/CMPE453 L10 - Pulse width modulation.md>) | 19 | [quiz](<lessons/lecture_10/CMPE453 L10 - Pulse width modulation - quiz.md>) |
+| L11 | [ARM Cortex and STM32F4](<lessons/lecture_11/CMPE453 L11 - ARM Cortex and STM32F4.md>) | 13 | [quiz](<lessons/lecture_11/CMPE453 L11 - ARM Cortex and STM32F4 - quiz.md>) |
 
-13 lessons, 248 check questions, 287 slide images.
+15 lessons, 280 check questions, 339 slide images.
 
 ## Folders
 
