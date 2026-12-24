@@ -546,7 +546,7 @@ With a 1 Hz input clock, `PORTD` increments once every $256\ \text{s}$ (4 min 16
 > (b) At $16\ \text{MHz}$ the clock is twice as fast: $T_{\text{timer}} = 1024 / 16\ \text{MHz} = 64\ \mu\text{s}$, so $200 \times 64\ \mu\text{s} = 12\,800\ \mu\text{s} = \mathbf{12.8\ \text{ms}}$ (half of $25.6\ \text{ms}$).
 
 ## Links
-- Course index: [[CMPE453 Home]]
+- Course index: [[README|CMPE453 Home]]
 - Previous: [[CMPE453 L08 - Interrupt handling]]
 - Bitwise operations (`|=`, `&=`, `^`, `1 << n`): [[CMPE453 L03.2 - Bitwise operations]]
 - Internal pull-ups (`PORTB = 0x01` on input pin): [[CMPE453 L04 - Digital input and pull-ups]]

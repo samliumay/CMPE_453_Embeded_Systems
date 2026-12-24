@@ -509,7 +509,7 @@ Summary bullets on slide 21:
 > - **LEDs / DACs / power regulators:** Fast PWM runs at roughly **twice the frequency** for the same prescaler and resolution, making switching ripple smaller and easier to filter out.
 
 ## Links
-- Course index: [[CMPE453 Home]]
+- Course index: [[README|CMPE453 Home]]
 - Previous: [[CMPE453 L09 - Timers and counters]]
 - Next: [[CMPE453 L11 - ARM Cortex and STM32F4]]
 - Bitwise operations (`|=`, `1 << n`): [[CMPE453 L03.2 - Bitwise operations]]

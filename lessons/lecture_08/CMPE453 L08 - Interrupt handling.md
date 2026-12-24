@@ -733,7 +733,7 @@ Now a change on PD5 starts `ISR(PCINT2_vect)`.
 > `ADC_Vect` is not a name that avr-libc knows (C names are case sensitive). avr-gcc gives only a warning about a misspelled signal handler. The function is not put at `0x002A`, so the result is the same restart.
 
 ## Links
-- Course index: [[CMPE453 Home]]
+- Course index: [[README|CMPE453 Home]]
 - Previous: [[CMPE453 L07 - ADC]]
 - Pull-ups and buttons: [[CMPE453 L04 - Digital input and pull-ups]]
 - The USART registers `UCSR0A`, `UCSR0B`: [[CMPE453 L05.2 - Programming the USART]]

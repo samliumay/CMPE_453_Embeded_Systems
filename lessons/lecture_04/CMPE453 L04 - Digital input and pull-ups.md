@@ -343,7 +343,7 @@ int main(void)
 > ```
 
 ## Links
-- Course index: [[CMPE453 Home]]
+- Course index: [[README|CMPE453 Home]]
 - Previous: [[CMPE453 L03.2 - Bitwise operations]] · Next: [[CMPE453 L05.1 - UART frame]]
 - The three port registers: [[CMPE453 L03.1 - IO port programming]]
 - Full step-by-step notes (PDF): [CMPE453_Lecture_04_Digital_Input.pdf](file:///home/umaysamli/Desktop/university/ms/semester_2/cmpe_453/lecture_notes/lecture_04/CMPE453_Lecture_04_Digital_Input.pdf) `/home/umaysamli/Desktop/university/ms/semester_2/cmpe_453/lecture_notes/lecture_04/CMPE453_Lecture_04_Digital_Input.pdf`

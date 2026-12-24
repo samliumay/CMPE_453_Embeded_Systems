@@ -322,7 +322,7 @@ Also visible on the slide 7 CubeMX pinout are the pins reserved for onboard peri
 > 5. **100-pin `LQFP100` package** with many more GPIO and multiplexed peripheral channels than the 28-pin ATmega328P.
 
 ## Links
-- Course index: [[CMPE453 Home]]
+- Course index: [[README|CMPE453 Home]]
 - Previous: [[CMPE453 L10 - Pulse width modulation]]
 - AVR toolchain comparison: [[CMPE453 L02.1 - AVR toolchain]]
 - Interrupts context (`EXTI0` on `PA0` vs AVR `INT0`): [[CMPE453 L08 - Interrupt handling]]

@@ -34,13 +34,26 @@ Open the folder as a vault in Obsidian to see the slide images and the folded an
 | L09 | [Timers and counters](<lessons/lecture_09/CMPE453 L09 - Timers and counters.md>) | 22 | [quiz](<lessons/lecture_09/CMPE453 L09 - Timers and counters - quiz.md>) |
 | L10 | [Pulse width modulation](<lessons/lecture_10/CMPE453 L10 - Pulse width modulation.md>) | 19 | [quiz](<lessons/lecture_10/CMPE453 L10 - Pulse width modulation - quiz.md>) |
 | L11 | [ARM Cortex and STM32F4](<lessons/lecture_11/CMPE453 L11 - ARM Cortex and STM32F4.md>) | 13 | [quiz](<lessons/lecture_11/CMPE453 L11 - ARM Cortex and STM32F4 - quiz.md>) |
+| L12 | [ARM GPIO](<lessons/lecture_12/CMPE453 L12 - ARM GPIO.md>) | 12 | [quiz](<lessons/lecture_12/CMPE453 L12 - ARM GPIO - quiz.md>) |
 
-15 lessons, 280 check questions, 339 slide images.
+16 lessons, 292 check questions, 352 slide images.
+
+## Term Project & Paper
+
+| Part | Note | Contents |
+|---|---|---|
+| 00 | [Term Project Overview and Hardware-Software Architecture](<term_project/00 - CMPE453 Term Project Overview and Hardware-Software Architecture.md>) | Dual-MCU ESP32 ↔ UART2 ↔ STM32F4 ↔ I2C3 OLED + Python BLE audit lab, exact pins/CRC/NVIC math, L03–L12 mapping, 8 check questions |
+| 01 | [Paper Walkthrough (`ble_audit_kit_1.3`)](<term_project/01 - Paper Walkthrough (ble_audit_kit_1.3).md>) | All 6 paper pages + 10 cropped figures/tables (`Fig. 1–2`, `Table I–VIII`), plain-English section-by-section walkthrough, 7 check questions |
+| 02 | [10-Minute Presentation Script, Demo Flow and Defense Q&A](<term_project/02 - 10-Minute Presentation Script, Demo Flow and Defense Q&A.md>) | 10-min timing script, 8-step battery demo checklist, 12 tough jury Q&As, 15 MCQs |
+
+3 project notes, 42 questions/MCQs, 21 rendered & cropped paper/hardware/cheat-sheet visuals (`others/term_project/`).
 
 ## Folders
 
 - `lessons/lecture_NN/`: the lesson note of a lecture and its multiple-choice quiz.
-- `others/slides/`: the slide images the notes embed.
+- `term_project/`: step-by-step BLE Security Audit Kit project & paper walkthrough notes.
+- `others/slides/`: the slide images the lesson notes embed.
+- `others/term_project/`: rendered paper pages, cropped figures/tables, wiring diagrams, and cheat sheet.
 - `labs/`, `quizzes/` (for the real course quizzes), `other_resources/`: empty for now.
 
 ## Note
