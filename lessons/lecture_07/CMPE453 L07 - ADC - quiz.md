@@ -127,7 +127,7 @@ Trace Row 1 of a 4-bit SAR ADC ($\text{step} = 1\text{ V}$) for $V_{in} = 6.7\te
 
 ### Q13 (slides 16-17)
 
-Continuing the 4-bit SAR trace for $V_{in} = 6.7\text{ V}$ ($\text{step} = 1\text{ V}$) after bit 3 was cleared to `0` in Row 1, fill in Row 2: `Index = _____`, `SAR = _____`, and $V_{DAC} = \text{_____}\text{ V}$.
+Continuing the 4-bit SAR trace for $V_{in} = 6.7\text{ V}$ ($\text{step} = 1\text{ V}$) after bit 3 was cleared to `0` in Row 1, fill in Row 2: `Index = _____`, `SAR = _____`, and $V_{DAC} = \underline{\hspace{1.8em}}\text{ V}$.
 
 > [!success]- Answer
 > - **Pointer update:** `Index` decrements by 1 from `3` to **`2`** (testing bit 2, weight $2^2 = 4$).
