@@ -102,212 +102,118 @@ Videoyu çekerken veya canlı gösterirken sırayla şu 8 maddeyi doğrula:
 
 ---
 
-## Part 4 · 15-Question Multiple-Choice Self-Test Quiz
+## Part 4 · 15 Open-Ended & Fill-in-Blank Defense Self-Test Questions
 
-Aşağıdaki 15 soruyu kendi başına çöz, sonra katlı **Answer** kutusunu açıp doğru şıkkı ve yanlış çeldiricilerin neden yanlış olduğunu kontrol et!
+*(Official CMPE 453 exam format: open-ended and fill-in-the-blank questions only — no multiple choice. Attempt each question first, then verify against the step-by-step answer directly underneath.)*
 
 ### Q1
-Why does the kit split execution between an `ESP32-WROOM-32D` and an `STM32F407VG` instead of running everything on one MCU?
-
-- A) Because the STM32F407 has a built-in 2.4 GHz BLE 5.3 radio while the ESP32 lacks GPIO pins.
-- B) To isolate BLE radio/connection state machines from blocking OLED/SD I/O and enforce physical privacy (B1) and authorization (B2) trust boundaries.
-- C) Because NimBLE cannot run on a dual-core MCU without an external SPI flash controller on STM32.
-- D) Because the SSD1306 OLED requires 5 V logic that only the STM32F407 can drive.
+Why does the kit split execution between an `ESP32-WROOM-32D` and an `STM32F407VG` instead of running everything on a single MCU? State the **two** primary engineering and security reasons.
 
 > [!success]- Answer
-> **B.** Splitting the radio front end (ESP32) from the safety/UI host (STM32) keeps BLE state machines independent of blocking ~25 ms I2C OLED or SD writes and cleanly enforces Boundary B1 (SRAM MAC hash) and Boundary B2 (physical 2 s `PA0` hold).
-> - A: Backwards — ESP32 has the 2.4 GHz BLE radio; STM32F407 has no integrated BLE radio.
-> - C: NimBLE runs completely inside the ESP32 using its own flash.
-> - D: The SSD1306 is powered from 3.3 V (ESP32 `3V3`), not 5 V.
+> 1. **Timing & I/O isolation:** Keeps ESP32's 2.4 GHz BLE radio/NimBLE connection state machine completely isolated from blocking `~25 ms` I2C SSD1306 OLED flushes and planned micro-SD writes on STM32.
+> 2. **Physical trust boundaries:** Enforces **B1** (raw MACs stay in ESP32 SRAM via salted hash, never crossing UART2) and **B2** (active Mode 2 GATT probing requires a physical 2 s `PA0` hold on STM32).
 
 ### Q2
-In Mode 1 (`PASSIVE_AUDIT`), how does Privacy Boundary **B1** protect nearby third-party BLE devices?
-
-- A) It encrypts raw MAC addresses with AES-128 using a hardcoded key and logs them to the SD card.
-- B) It sends active `SCAN_REQ` packets and asks each phone whether it consents to logging.
-- C) It hashes each 48-bit MAC on-chip in ESP32 SRAM using `SHA-256(salt || addr)` truncated to 32 bits with a 60 s rotating RAM-only hardware-RNG salt; raw MACs never cross UART2.
-- D) It disables BLE scanning completely until `PA0` is held for 2 seconds.
+In Mode 1 (`PASSIVE_AUDIT`), explain exactly how Privacy Boundary **B1** protects nearby third-party BLE devices (scan mode, hash formula, salt rotation period, and UART2 boundary).
 
 > [!success]- Answer
-> **C.** Mode 1 is strictly passive (`0 SCAN_REQ`), hashes 48-bit MACs on-chip with a 16-byte hardware-RNG salt that rotates every 60 s in SRAM, and never sends raw MACs over UART2 to the STM32, OLED, or logs.
-> - A: Hardcoded keys are reversible and raw MACs are never logged to SD.
-> - B: Mode 1 uses `setActiveScan(false)` (zero `SCAN_REQ`), and BLE has no consent packet.
-> - D: Mode 1 starts automatically at boot (orange LED `PD13`); 2 s `PA0` hold arms Mode 2.
+> - Mode 1 runs strictly passively (`setActiveScan(false)`, **zero** `SCAN_REQ` packets).
+> - Each 48-bit MAC is hashed in ESP32 SRAM via $\text{Trunc}_{32}(\text{SHA-256}(\text{salt}_{16} \parallel \text{addr}_6))$ using a 16-byte hardware-RNG salt rotated every **60 s** in RAM only.
+> - Raw MAC addresses never cross UART2 to the STM32, OLED, or SD logs (only aggregate counts and public names / `#XXXX` tags).
 
 ### Q3
-How is Mode 2 (`GATT_SECURITY_CHECK`) physically authorized (**Boundary B2**), and which target scope has Priority 1?
-
-- A) Automatic background connection to every nearby device; NVS allowlist has Priority 1.
-- B) Holding STM32 `PA0` for 2 seconds (red LED `PD14`); Priority 1 is the device highlighted by `>` in the 4-slot OLED table (cycled with ESP32 `BOOT`), falling back to the ≤ 8-entry NVS allowlist only if the table is empty.
-- C) Short-pressing `PA0` (< 2 s); Priority 1 is the strongest RSSI beacon even if non-connectable.
-- D) Sending a GATT write command from a smartphone app to the ESP32.
+Fill in the blanks for Authorization Boundary **B2**: Mode 2 (`GATT_SECURITY_CHECK`) is armed by holding STM32 pin _____ for _____ seconds (turning on the _____ onboard LED); **Priority 1** audits _____, and **Priority 2** falls back to _____ only when the 4-slot OLED table is empty.
 
 > [!success]- Answer
-> **B.** Boundary B2 requires holding STM32 `PA0` for 2 s (red `PD14`). Priority 1 audits the OLED-highlighted target (`BOOT` scrolls `>`), and Priority 2 falls back to the NVS allowlist (`<= 8` MACs) only when the 4-slot table is empty.
-> - A: Mode 2 never probes ambient devices automatically, and OLED selection beats NVS fallback.
-> - C: A short press on `PA0` toggles `NEARBY`/`SUMMARY` (or disarms Mode 2).
-> - D: The ESP32 is a non-advertising Central; it cannot be commanded over BLE.
+> - Pin: **`PA0`** | Hold duration: **`2` seconds** | LED: **red (`PD14`)**.
+> - **Priority 1:** the device highlighted by `>` in the 4-slot OLED table (cycled via ESP32 `BOOT` / `GPIO0`).
+> - **Priority 2:** the NVS allowlist (`<= 8` owned MACs configured over USB console), used only if the 4-slot table is empty.
 
 ### Q4
 Why is the SSD1306 OLED wired to STM32 **`I2C3` (`PA8/PC9`)** and powered from **ESP32 `3V3`** instead of `I2C1` (`PB6/PB9`) and Discovery `3V`?
 
-- A) `I2C1` does not support 400 kHz Fast Mode, and Discovery `3V` is actually 5 V.
-- B) `I2C1` (`PB6/PB9`) is wired to the onboard CS43L22 audio DAC on DISC1, and ESP32's 1 A `AMS1117` avoids overloading DISC1's 150 mA `LD3985` while keeping pull-ups above the SSD1306 $0.8\,V_{DD}$ threshold.
-- C) `PA8` and `PC9` are the only analog pins on STM32F407, and SSD1306 uses ADC signaling.
-- D) ESP32 `3V3` provides 12 V required by the OLED charge pump.
-
 > [!success]- Answer
-> **B.** `PB6/PB9` (`I2C1`) connect permanently to the Discovery board's CS43L22 audio DAC, so `I2C3` (`PA8/PC9`, `FT`) avoids bus conflict. Powering the OLED from ESP32's 1 A `AMS1117` avoids loading DISC1's 150 mA `LD3985` and keeps pull-ups comfortably above SSD1306's $0.8\,V_{DD}$ logic threshold.
-> - A: `I2C1` supports 400 kHz, and DISC1 `3V` is ~3.0 V, not 5 V.
-> - C: `PA8/PC9` are used in `AF4` open-drain digital I2C mode, not analog ADC mode.
-> - D: ESP32 `3V3` is 3.3 V; the SSD1306 has an internal charge pump enabled by command `0x8D, 0x14`.
+> - **Bus conflict avoidance:** `I2C1` (`PB6/PB9`) on the STM32F407G-DISC1 is permanently wired to the onboard **CS43L22 audio DAC**, so `I2C3` (`PA8/PC9`, 5 V-tolerant `FT`, `AF4`, open-drain) avoids contention.
+> - **Power & logic margin:** ESP32's `AMS1117` supplies **1 A** at 3.3 V (avoiding overloading DISC1's **150 mA** `LD3985` LDO) and keeps I2C pull-ups comfortably above the SSD1306 $0.8\,V_{DD}$ logic-HIGH threshold.
 
 ### Q5
-What happens on the STM32F407G-DISC1 if `-DHSE_VALUE=8000000U` is omitted from `platformio.ini`?
-
-- A) The code refuses to compile with a linker error in `STM32F407XX_FLASH.ld`.
-- B) ST HAL defaults to 25 MHz HSE despite the 8 MHz crystal, causing `USART2->BRR = 0x473` (`~36.9 kBd` garbled UART) and stretching the 2 s `PA0` hold to `~6.25 s`.
-- C) The STM32 overclocks itself to 525 MHz and destroys the Flash memory.
-- D) Only I2C3 stops working while UART2 stays at exactly 115200 Bd.
+What concrete UART baud-rate and button-timing failures occur on STM32F407G-DISC1 if `-DHSE_VALUE=8000000U` is omitted from `platformio.ini`? Show the exact clock ratio and resulting `USART2->BRR` values.
 
 > [!success]- Answer
-> **B.** Because $25\text{ MHz} / 8\text{ MHz} = 3.125$, HAL computes dividers $3.125\times$ too large: UART drops to $115200 / 3.125 \approx 36.9\text{ kBd}$ (`BRR=0x473`) and `SysTick` runs $3.125\times$ slow (2 s hold takes ~6.25 s). Adding `-DHSE_VALUE=8000000U` yields `BRR=0x16C` (`115 385 Bd`, `+0.16%`).
-> - A: It compiles cleanly with zero errors — that's why it only surfaced during hardware bring-up!
-> - C: The actual crystal is *slower* than assumed (8 MHz vs 25 MHz), so the system runs *slower*, not faster.
-> - D: Both `USART2` and `SysTick` (all clock-derived timings) are affected.
+> - ST HAL defaults to `HSE = 25 MHz` even though DISC1 has an `8 MHz` crystal, a factor of $25 / 8 = \mathbf{3.125\times}$ slow.
+> - `USART2->BRR` becomes **`0x473`** (`~36.9 kBd` garbled frames instead of 115 200 Bd), and `SysTick` slows by $3.125\times$ so a 2 s `PA0` hold stretches to **`~6.25 s`**.
+> - Adding `-DHSE_VALUE=8000000U` fixes `BRR = 0x16C` (`115 385 Bd`, `+0.16%` error).
 
 ### Q6
-Which statement accurately describes the UART2 wire protocol between STM32 and ESP32?
-
-- A) Raw binary structs at 9600 Bd with no checksum, consuming 85% of wire capacity.
-- B) `$<body>*<CRC>\n` ASCII CSV frames at 115 200 Bd 8N1 protected by CRC-8/SMBUS (`poly=0x07`, `init=0x00`), peaking at 194.0 B/s (**1.68%** link load) in Mode 1.
-- C) JSON over WebSockets at 1 MBd with SHA-256 HMAC per line.
-- D) SPI Mode 3 packets framed by `PB12` chip select.
+Specify the UART2 wire protocol between STM32 and ESP32: frame syntax, baud/framing, checksum algorithm (`poly`, `init`, `"123456789"` test vector), and peak Mode 1 link utilization.
 
 > [!success]- Answer
-> **B.** Both MCUs exchange `$<body>*XX\n` frames at 115 200 Bd 8N1 using CRC-8/SMBUS (`0x07`, init `0x00`, `"123456789" -> 0xF4`). Mode 1 peaks at `194.0 B/s` out of `11 520 B/s` (`1.68%` load).
-> - A: It uses ASCII CSV with CRC-8 at 115 200 Bd and uses < 2% bandwidth.
-> - C: No JSON/WebSockets on the MCU UART link; JSON/HTTP is only in the Linux BlueZ web UI (`:8765`).
-> - D: SPI2 (`PB12–PB15`) is for the planned micro-SD card, not the ESP32 link.
+> - Syntax & framing: `$<body>*<CRC>\n` ASCII CSV at **115 200 Bd, 8N1** (`11 520 B/s` capacity).
+> - Checksum: **CRC-8/SMBUS** (`poly = 0x07`, `init = 0x00`, check `"123456789" -> 0xF4`).
+> - Peak Mode 1 throughput: **`194.0 B/s` (`1.68%` link load)**; 8-target Mode 2 peaks at `110.6 B/s` (`0.96%`).
 
 ### Q7
-Why is `USART2_IRQn` configured with NVIC priority **5** while `SysTick` has priority **15** on the STM32F407?
-
-- A) Because on ARM Cortex-M, larger priority numbers preempt smaller ones, so SysTick preempts UART.
-- B) Because on ARM Cortex-M, **smaller priority numbers have higher priority**, allowing `USART2` RX interrupts to preempt blocking 25 ms I2C OLED/SysTick waits and drain bytes into the 4 KiB ring buffer with zero drops.
-- C) Because priority 5 disables interrupts during `app_loop()`.
-- D) Because `USART2` only works if its priority matches its Alternate Function number (`AF7`).
+Why is `USART2_IRQn` assigned NVIC priority **5** while `SysTick` has priority **15** on the STM32F407, and how does this interact with the `4 KiB` ring buffer during `~25 ms` OLED flushes?
 
 > [!success]- Answer
-> **B.** On ARM Cortex-M NVIC, lower numeric priority = higher urgency (`5` preempts `15`). Thus RX bytes are captured immediately into the 4 KiB SPSC ring buffer even during ~25 ms I2C OLED flushes, achieving `DRP:0`.
-> - A: Reverses Cortex-M NVIC priority ordering.
-> - C: Priority 5 enables preemptive servicing; it does not disable interrupts.
-> - D: NVIC priority and GPIO Alternate Function (`AF7`) are completely unrelated.
+> - On ARM Cortex-M NVIC, **smaller priority numbers mean higher urgency**, so `USART2_IRQn` (5) preempts `SysTick` (15) and blocking I2C OLED waits.
+> - Incoming RX bytes drain immediately into the `4 KiB` lock-free SPSC ring buffer (`4095 / 11520 ≈ 356 ms` full wire-rate capacity, far above the `25 ms` I2C flush), yielding `DRP:0`.
 
 ### Q8
-How did `app_main.c` permanently fix the silent UART2 RX lockup that occurred during concurrent STM32 TX and RX?
-
-- A) By replacing interrupts with `HAL_Delay(100)` polling loops.
-- B) By lowering the baud rate to 1200 Bd so TX and RX never overlap.
-- C) By setting `s_uart_rx_rearm_needed = true` whenever `HAL_UART_Receive_IT()` in the ISR returns `HAL_BUSY` (while `HAL_UART_Transmit()` holds `huart->Lock`), and calling `ensure_uart_rx_armed()` every main-loop iteration.
-- D) By resetting the entire STM32 MCU after every transmitted `$CMD,MODE` frame.
+Explain the root cause of the silent `USART2` RX lockup during concurrent STM32 TX and RX, and the exact two-part firmware fix implemented in `app_main.c`.
 
 > [!success]- Answer
-> **C.** Concurrent `HAL_UART_Transmit()` holds `huart->Lock`, causing ISR `HAL_UART_Receive_IT()` to fail with `HAL_BUSY`. Flagging `s_uart_rx_rearm_needed` and re-arming in `ensure_uart_rx_armed()` (plus checking `RxState == HAL_UART_STATE_READY`) eliminates permanent RX lockup.
-> - A & B: Neither solves `huart->Lock` contention and polling loses bytes during I2C flushes.
-> - D: Resetting the MCU would wipe state and reboot into Mode 1.
+> - **Root cause:** Main-loop `HAL_UART_Transmit()` acquires `huart->Lock`; if an RX interrupt fires simultaneously, `HAL_UART_Receive_IT()` inside the ISR returns `HAL_BUSY` and leaves RX unarmed permanently.
+> - **Fix:** The ISR sets `s_uart_rx_rearm_needed = true` on `HAL_BUSY`, and `ensure_uart_rx_armed()` runs every main-loop iteration (also checking `RxState == HAL_UART_STATE_READY`) to re-arm RX immediately once TX releases the lock.
 
 ### Q9
-In `ble_auditor.cpp`, why did NimBLE-Arduino 1.4.3 initially invert `OPN` and `BCN` tags and fail to connect to connectable targets (`rc=13`)?
-
-- A) The ESP32 2.4 GHz antenna was disconnected.
-- B) With `CONFIG_BT_NIMBLE_EXT_ADV=0`, upstream `isConnectable()` tests Extended-Advertising bitmasks against legacy HCI event types (`ADV_IND=0`, `NONCONN_IND=3`), inverting the result.
-- C) The STM32 inverted the `connectable` bit during CRC-8 calculation.
-- D) Linux BlueZ only sends non-connectable advertisements in `LAB-UNSAFE` mode.
+In `ble_auditor.cpp`, explain why upstream NimBLE-Arduino 1.4.3 inverted `OPN`/`BCN` tags and caused `rc=13` connection failures, and how `adv_is_connectable_fixed()` solved it.
 
 > [!success]- Answer
-> **B.** Upstream NimBLE-Arduino 1.4.3's `isConnectable()` misinterprets legacy HCI event types with Extended-Adv bitmasks when `EXT_ADV=0`. Reading `adv->getAdvType()` directly (`ADV_IND` or `DIR_IND`) in `adv_is_connectable_fixed()` fixed both the OLED tags and Mode 2 targeting.
-> - A, C, D: All factually incorrect; the bug was strictly in upstream NimBLE's `isConnectable()` helper.
+> - With `CONFIG_BT_NIMBLE_EXT_ADV=0`, NimBLE 1.4.3's `isConnectable()` applies Extended-Advertising bitmasks to legacy HCI event types (`ADV_IND = 0`, `NONCONN_IND = 3`), flipping connectable and non-connectable states.
+> - `adv_is_connectable_fixed()` reads `adv->getAdvType()` directly and returns true only for legacy `ADV_IND` or `DIR_IND`.
 
 ### Q10
-Why did the Linux BlueZ built-in encrypted **BLE MIDI** service (`03b80e5a-...`, handle `0x0015`) cause a dangerous false-negative **`GRADE A - SAFE`** on `LAB-UNSAFE`?
-
-- A) Because BLE MIDI automatically encrypts the Battery Service `0x180F` on Linux.
-- B) Because NimBLE read handle `0x0015` first, hit SMP timeout (`rc=13`), and dropped the link (`rc=7`); subsequent reads of `0x180F`/`0xFFF0` returned empty buffers on the dead link and were mistaken for refused reads.
-- C) Because `LAB-UNSAFE` uses `encrypt-authenticated-read` on `0x2A19`.
-- D) Because the OLED display cannot print the letter `F`.
+Explain the step-by-step failure chain by which Linux BlueZ's built-in encrypted **BLE MIDI** service (`03b80e5a-...`, handle `0x0015`) caused a dangerous false-negative **`GRADE A - SAFE`** on `LAB-UNSAFE`, and list the firmware countermeasures.
 
 > [!success]- Answer
-> **B.** Reading encrypted MIDI (`0x0015`) first dropped the connection (`rc=13 -> rc=7`), so subsequent `readValue()` calls on open `0x180F`/`0xFFF0` returned empty buffers — indistinguishable from an auth refusal unless filtered/reconnected/tracked via `ERR_DISCONNECT`.
-> - A: BLE MIDI does not encrypt other GATT services.
-> - C: `LAB-UNSAFE` uses plain `read`, not `encrypt-authenticated-read`.
-> - D: The OLED prints `GRADE F - EXPOSED!` cleanly.
+> - **Failure chain:** NimBLE probed encrypted BLE MIDI (`0x0015`) first $\to$ SMP timeout (`rc=13`) dropped the BLE link (`rc=7 / ENOTCONN`) $\to$ subsequent reads of open `0x180F` / `0xFFF0` returned empty buffers on the dead link and were misclassified as refused reads (`GRADE A - SAFE`).
+> - **Countermeasures:** Sort 16-bit services first, filter `0x1800/0x1801/0x180A/MIDI`, call `deleteBond()`, allow up to `3×` reconnects, and emit explicit `ERR_DISCONNECT` instead of silent pass.
 
 ### Q11
-In Mode 1 (`SUMMARY`), suppose the kit sees `total_devices = 10`, `connectable_devices = 5`, `service_uuids = 8`, and `avg_rssi = -55 dBm`. What is the Mode 1 room score and letter grade?
-
-- A) Score `100` → Grade `A`
-- B) Score `85` → Grade `A`
-- C) Score `49` → Grade `D`
-- D) Score `25` → Grade `F`
+In Mode 1 (`SUMMARY`), the kit observes `total_devices = 10`, `connectable_devices = 5`, `service_uuids = 8`, and `avg_rssi = -55 dBm`. Compute the exact Mode 1 numeric score and letter grade step by step.
 
 > [!success]- Answer
-> **C.** Using Section V.C's formula:
-> - Start at `100`.
-> - Connectable penalty: $\lfloor 35 \times 5 / 10 \rfloor = \lfloor 17.5 \rfloor = 17$.
-> - Service UUID penalty: $\min(35,\ 3 \times 8) = 24$.
-> - Close-density penalty: `avg_rssi = -55 > -60 dBm` AND `conn = 5 >= 3` → `-10`.
-> - Total: $100 - 17 - 24 - 10 = \mathbf{49}$ → **`D`** (`40–54`).
-> - A, B, D: Incorrect arithmetic or missing one of the three penalty terms.
+> - Start score: `100`.
+> - Connectable penalty: $\lfloor 35 \times 5 / 10 \rfloor = \lfloor 17.5 \rfloor = \mathbf{-17}$.
+> - Service UUID penalty: $\min(35,\ 3 \times 8) = \mathbf{-24}$.
+> - Close-density penalty: `avg_rssi = -55 > -60 dBm` AND `conn = 5 >= 3` $\implies \mathbf{-10}$.
+> - Final score: $100 - 17 - 24 - 10 = \mathbf{49}$ $\implies$ **Grade `D`** (`40–54`).
 
 ### Q12
 Why must `scan->setMaxResults(0)` be called on ESP32 during continuous Mode 1 passive scanning?
 
-- A) To disable BLE scanning completely after 0 seconds.
-- B) Because `NimBLEScan::m_maxResults` defaults to `0xFF`, which caches every seen advertiser (including raw MAC addresses) in ESP32 heap RAM; `0` frees each record immediately after `onResult()`.
-- C) Because NimBLE crashes if `maxResults` is greater than 4 (the OLED slot count).
-- D) To force active `SCAN_REQ` packets on every channel.
-
 > [!success]- Answer
-> **B.** Setting `setMaxResults(0)` prevents NimBLE from retaining an internal vector of up to 255 `NimBLEAdvertisedDevice` objects (which would leak RAM and retain raw third-party MAC addresses across salt rotations).
-> - A: `scan->start(0, ...)` controls scan duration (0 = continuous), not `setMaxResults(0)`.
-> - C: `0xFF` (255) is valid in NimBLE; the issue is heap/MAC retention, not a hard limit of 4.
-> - D: Active scanning is controlled by `setActiveScan(false)`, not `setMaxResults(0)`.
+> - `NimBLEScan::m_maxResults` defaults to `0xFF` (255), which caches every seen `NimBLEAdvertisedDevice` (including raw 48-bit MAC addresses) inside an internal heap vector.
+> - Setting `setMaxResults(0)` frees each record immediately after `onResult()`, preventing both heap exhaustion and raw MAC retention across 60 s salt rotations.
 
 ### Q13
-Why did the STM32 immediately latch `LOW BATTERY!` during early USB bench testing before `PA1` was jumpered to `GND`?
-
-- A) Because USB supplies only 3.0 V to the 5 V rail.
-- B) Because floating `PA1` drifted to `~2.1 V` — above the `1.5 V` bench-bypass threshold (so the guard thought a battery was present) but below the `3.20 V` shutdown threshold.
-- C) Because `ADC1` was configured for 8-bit resolution instead of 12-bit.
-- D) Because `PA1` is wired internally to the red LED `PD14`.
+During USB bench bring-up before `PA1` was jumpered to `GND`, why did STM32 immediately latch `LOW BATTERY!`, and what exact voltage thresholds govern the battery guard?
 
 > [!success]- Answer
-> **B.** An unconnected (floating) CMOS analog pin picks up noise around `~2.1 V`. Since `2.1 V > 1.50 V` (`APP_VBAT_PRESENT_MV`), the battery guard activated; since `2.1 V < 3.20 V` (`APP_VBAT_SHUTDOWN_MV`), 3 consecutive samples latched `IDLE`. Jumpering `PA1 -> GND` (`0 V <= 1.50 V`) keeps the bench bypass active cleanly.
-> - A, C, D: All incorrect; USB supplies 5 V, `ADC1` is 12-bit, and `PA1` is not tied to `PD14`.
+> - Floating CMOS analog input `PA1` drifted to `~2.1 V` — above the **`1.50 V`** bench-bypass threshold (`APP_VBAT_PRESENT_MV`, so the guard assumed a battery was attached) yet below the **`3.20 V`** shutdown threshold (`APP_VBAT_SHUTDOWN_MV`), latching `IDLE` after 3 consecutive 1 s samples.
+> - Jumpering `PA1 -> GND` (`0 V <= 1.50 V`) cleanly engages bench bypass; on a real 18650 pack, `< 3.40 V` warns/disarms (`3.45 V` clears with 50 mV hysteresis) and `< 3.20 V` disarms Mode 2 immediately.
 
 ### Q14
-Which hardware/evaluation statement accurately matches **Table VIII** (Verified PoC vs. Planned Extensions) in `ble_audit_kit_1.3.pdf`?
-
-- A) Both the SPI2 micro-SD logger and the 18650/MT3608 boost pack were soldered and discharge-tested for 5.2 hours on hardware.
-- B) Dual-MCU UART2 + OLED (`DRP:0 CRC:0`), Mode 1 hash + 4-slot UI, and Mode 2 `LAB-UNSAFE` (Grade F, 77%) vs `LAB-SAFE` (Grade A) were verified live on external 5 V battery power; SPI2 micro-SD and the 18650+MT3608+PA1 pack remain firmware-ready, host-tested planned extensions.
-- C) Neither STM32 nor ESP32 was ever powered from a battery; all tests ran only on PC mocks.
-- D) `LAB-WEAK` was verified live on hardware while `LAB-SAFE` was only simulated.
+Summarize the exact boundary in **Table VIII** of `ble_audit_kit_1.3.pdf` between (a) hardware-verified active PoC features and (b) firmware-ready, host-tested planned extensions.
 
 > [!success]- Answer
-> **B.** Table VIII explicitly draws this honest scope boundary: live 5 V battery hardware verification covers UART2+OLED, Mode 1 2-button UI, and Mode 2 `UNSAFE` vs `SAFE` (`0` warnings, `17/17` ASan/UBSan tests), while SPI2 micro-SD (`sd_logger.c`) and the custom `18650+MT3608+PA1` pack are firmware-ready, host-tested planned extensions.
-> - A: 5.2 h is an analytic datasheet calculation (eq. 1), not a hardware discharge test.
-> - C: Live battery-powered hardware demos were recorded and verified.
-> - D: Reversed — `LAB-SAFE` and `LAB-UNSAFE` were verified live, while `LAB-WEAK` was exercised in the protocol/UI test suite.
+> - **(a) Verified live on external 5 V battery PoC:** Dual-MCU `UART2` + `I2C3` OLED (`DRP:0 CRC:0`), Mode 1 on-chip SHA-256 hash + 2-button 4-slot UI, and Mode 2 live GATT audits against BlueZ `LAB-UNSAFE` (`GRADE F`, `Battery:77%`) and `LAB-SAFE` (`GRADE A`), with `0` warnings and `17/17` ASan/UBSan tests.
+> - **(b) Firmware-ready, host-tested planned extensions (not physically wired/discharge-tested in PoC):** `SPI2` micro-SD FatFs logger (`sd_logger.c`) and custom `18650 + TP4056 + MT3608 + PA1 divider` battery pack (`5.2 h` analytic estimate).
 
 ### Q15
-In `ssd1306_i2c3.c`, the OLED driver flushes `1 112 B` per frame at `400 kHz` I2C every `250 ms` (~25 ms per flush). Why does pressing `PA0` or receiving a Mode 2 verdict still update the OLED instantaneously without waiting up to 250 ms?
-
-- A) Because `PA0` triggers DMA directly to the SSD1306 over SPI2.
-- B) Because the firmware raises `s_oled_dirty = true` on button actions, mode changes, low-battery transitions, and Mode 2 GATT results, causing `app_loop()` to redraw immediately on that iteration.
-- C) Because `I2C3` automatically switches to 10 MHz when `PA0` is pressed.
-- D) Because the ESP32 writes directly to the OLED over UART2.
+In `ssd1306_i2c3.c`, the OLED flushes `1 112 B` at `400 kHz` (`~25 ms`) every `250 ms` (`~10%` CPU). Explain how pressing `PA0` or receiving a Mode 2 verdict still updates the display immediately without waiting up to `250 ms`.
 
 > [!success]- Answer
-> **B.** `app_loop()` checks `if (s_oled_dirty || (now_ms - s_last_oled_ms) >= OLED_REFRESH_MS)`, so routine periodic updates cost only `~10%` CPU (`25 ms / 250 ms`), while user presses and Mode 2 results redraw immediately via `s_oled_dirty`.
-> - A, C, D: OLED is driven strictly by STM32 over 400 kHz I2C3 (no SPI2 DMA, no 10 MHz I2C, and ESP32 has no direct OLED connection).
+> - Button presses, mode transitions, low-battery events, and incoming Mode 2 GATT verdicts set `s_oled_dirty = true`.
+> - `app_loop()` evaluates `if (s_oled_dirty || (now_ms - s_last_oled_ms) >= OLED_REFRESH_MS)`, triggering an immediate redraw on that loop iteration while keeping idle CPU overhead at `~10%`.

@@ -24,7 +24,8 @@ slides: lectures/lecture_8/Lecture8.pdf
 - **Priority** breaks ties when multiple flags wait; **masking** disables individual sources or all interrupts globally.
 
 > [!question]- Check (slide 2): A main loop takes $350\text{ ms}$ per turn and polls a button once per turn. (a) Give the worst-case reaction delay and whether a $120\text{ ms}$ press can be missed. (b) How do both change with an interrupt?
-> (a) Up to **$350\text{ ms}$**; **yes**, a $120\text{ ms}$ press occurring between two checks is completely missed. (b) Hardware latches the edge in a flag and enters the ISR within a few clock cycles ($<1\ \mu\text{s}$), so the press is never missed.
+> - **(a) Polling:** Worst-case delay is one full loop period (**$350\text{ ms}$**) if the press occurs right after a check; **yes**, a $120\text{ ms}$ press starting and ending between checks is completely missed.
+> - **(b) Interrupt:** Hardware latches the button edge immediately in its flag bit and vectors to the ISR within a few clock cycles ($<1\ \mu\text{s}$ at $16\text{ MHz}$), so the $120\text{ ms}$ press is never missed.
 
 ## 2. The ISR and the interrupt vector table (slide 3)
 
@@ -51,7 +52,9 @@ slides: lectures/lecture_8/Lecture8.pdf
 - **Concrete trace:** if `SP = 0x08FF`, next main `PC = 0x0124`, and `INT0` fires: `INTF0` latches $\to$ CPU pushes `0x0124` (`SP = 0x08FD`), clears `I` and `INTF0`, loads `PC = 0x0002` $\to$ `jmp` to `ISR(INT0_vect)` $\to$ `RETI` pops `0x0124` (`SP = 0x08FF`) and restores `I = 1`.
 
 > [!question]- Check (slide 4): Before `PCINT1` (vector 5) fires, `SP = 0x08F0` and the next main instruction is at `0x0200`. Give `PC` and `SP` upon entering the vector table and after `RETI`. Why save the *next* instruction address?
-> Vector 5 address $=2(5-1)=\texttt{0x0008}$. On entry: **`PC = 0x0008`**, **`SP = 0x08EE`**. After `RETI`: **`PC = 0x0200`**, **`SP = 0x08F0`**. The current instruction already finishes before vectoring; saving its address would execute it twice.
+> - **Vector address:** $\text{addr} = 2(n - 1) = 2(5 - 1) = 8 = \mathbf{\texttt{0x0008}}$; pushing the 2-byte return `PC` decrements `SP` downward: `0x08F0 - 2 =` **`0x08EE`**.
+> - **On entry vs after `RETI`:** Entry has **`PC = 0x0008`**, **`SP = 0x08EE`**; after `RETI` pops the 2-byte address and restores `I = 1`, **`PC = 0x0200`** and **`SP = 0x08F0`**.
+> - **Why next instruction:** The CPU always finishes the current instruction before vectoring; pushing its own address would re-execute it upon return.
 
 ### Slide 5 · Global `I` bit masking, `RETI`, and queued interrupts
 ![[cmpe453_lecture_8_lecture8_p005.jpg]]
@@ -61,20 +64,24 @@ slides: lectures/lecture_8/Lecture8.pdf
 - Because `I = 0` blocks all other interrupts, **long ISRs drop UART bytes or timer ticks**.
 
 > [!question]- Check (slide 5): While `ISR(INT0_vect)` is running, enabled `PCINT0` (vec 4) and `TIMER1_OVF` (vec 14) events occur. (a) Do they preempt `INT0`? (b) Trace what runs after `INT0`'s `RETI`.
-> (a) **No** (`I = 0` inside the ISR; only their flags latch). (b) `RETI` sets `I = 1` $\to$ 1 instruction of main $\to$ **`PCINT0`** (higher priority) $\to$ `RETI` $\to$ 1 instruction of main $\to$ **`TIMER1_OVF`** $\to$ main resumes.
+> - **(a) No preemption:** Hardware clears `SREG.I = 0` upon entering `ISR(INT0_vect)`, so both events only latch their 1-bit hardware flags and wait.
+> - **(b) Post-`RETI` priority order:** `RETI` restores `I = 1` $\to$ CPU executes **1 instruction of main** $\to$ runs **`PCINT0`** (vector 4, higher priority) $\to$ `RETI` $\to$ **1 instruction of main** $\to$ runs **`TIMER1_OVF`** (vector 14) $\to$ main resumes.
 
 ## 4. Kinds of interrupts and the vector for one pin (slides 6–7)
 
 ### Slide 6 · External vs. internal interrupts and enable/flag pairs
 ![[cmpe453_lecture_8_lecture8_p006.jpg]]
 
-- Every interrupt source has a **flag bit** (set by hardware on the event) and an **enable bit** (e.g., USART0 in `UCSR0A`/`UCSR0B`: `RXC0`/`RXCIE0` bit 7, `TXC0`/`TXCIE0` bit 6, `UDRE0`/`UDRIE0` bit 5; see [[CMPE453 L05.2 - Programming the USART]]).
+- Interrupt sources split into **external** (pin edges/levels on `INT0`, `INT1`, `PCINT0..23`) and **internal peripheral** events (timers, ADC, SPI, TWI, USART).
+- Every interrupt source pairs a **flag bit** (set by hardware on the event) with a local **enable bit** (e.g., USART0 in `UCSR0A`/`UCSR0B`: `RXC0`/`RXCIE0` bit 7, `TXC0`/`TXCIE0` bit 6, `UDRE0`/`UDRIE0` bit 5; see [[CMPE453 L05.2 - Programming the USART]]).
 
 > [!warning] Slide error (slide 6)
 > Calling USART transmit a "software interrupt" is inaccurate—it is an **internal (peripheral) hardware interrupt** triggered by the USART transmitter (`TXCn`). AVR has no software-interrupt instruction.
 
 > [!question]- Check (slide 6): For ATmega328P USART transmit-complete interrupt, name the enable bit/register, flag bit/register, C enable line, and `ISR(...)` header.
-> Enable: `TXCIE0` (bit 6, `UCSR0B`); flag: `TXC0` (bit 6, `UCSR0A`). Code: `UCSR0B |= (1 << TXCIE0);` (plus `sei();`) and `ISR(USART_TX_vect)`.
+> - **Enable bit & register:** **`TXCIE0`** (bit 6, mask `0x40`) inside **`UCSR0B`** — enabled in C via `UCSR0B |= (1 << TXCIE0);` followed by global `sei();`.
+> - **Flag bit & register:** **`TXC0`** (bit 6, mask `0x40`) inside **`UCSR0A`** — set automatically by hardware when the entire frame shifts out (auto-cleared on ISR entry, or cleared manually by writing `1`).
+> - **ISR header:** **`ISR(USART_TX_vect)`** (distinct from `USART_UDRE_vect`, which fires when `UDR0` is empty and ready for the next byte).
 
 ### Slide 7 · Mapping a pin to an avr-libc `ISR(..._vect)` name
 ![[cmpe453_lecture_8_lecture8_p007.jpg]]
@@ -94,7 +101,8 @@ slides: lectures/lecture_8/Lecture8.pdf
 > The vector table excerpt stops at `0x002E`, omitting vectors 25–26: **TWI (`0x0030`)** and **SPM READY (`0x0032`)**.
 
 > [!question]- Check (slide 7): A button moves from `PD7` to `PC3` (Uno `A3`). Give the new vector address and `ISR(...)` header, and state what happens if you enable `PC3` while leaving `ISR(PCINT2_vect)` in code.
-> `PC3` is port C $\to$ `PCINT1` at **`0x0008`**, header **`ISR(PCINT1_vect)`**. Keeping only `PCINT2_vect` leaves `0x0008` pointing to `__bad_interrupt`, so the first button change **resets the MCU**.
+> - **New vector & header:** `PC3` belongs to Port C (**bank 1**, `PCINT1`, vector 5) $\implies$ word address $2(5 - 1) = \mathbf{\texttt{0x0008}}$ and header **`ISR(PCINT1_vect)`**.
+> - **Mismatch consequence:** Keeping only `ISR(PCINT2_vect)` leaves vector `0x0008` pointing to `__bad_interrupt`, which jumps to `0x0000` and **silently resets the MCU** on the first button edge.
 
 ## 5. Example with INT0: task, pinout, and CPU blocks (slides 8–10)
 
@@ -105,7 +113,8 @@ slides: lectures/lecture_8/Lecture8.pdf
 - Button wires `PD2` (with internal pull-up enabled) to GND: released = `1`, pressed = `0` ([[CMPE453 L04 - Digital input and pull-ups]]).
 
 > [!question]- Check (slide 8): What two visible flaws appear if the button in this task is polled once per loop instead of using `INT0`?
-> Up to $200\text{ ms}$ response lag on LED1, and any tap shorter than $200\text{ ms}$ occurring inside `_delay_ms(200)` is completely missed.
+> - **Response latency:** LED1 lags behind the press by up to **$200\text{ ms}$** (one full `_delay_ms(200)` cycle).
+> - **Missed short presses:** Any quick tap shorter than $200\text{ ms}$ that starts and ends inside `_delay_ms(200)` is completely missed by the polling check.
 
 ### Slide 9 · Arduino Uno interrupt pin mapping
 ![[cmpe453_lecture_8_lecture8_p009.jpg]]
@@ -114,28 +123,33 @@ slides: lectures/lecture_8/Lecture8.pdf
 - Pin-change banks: `PCINT0..5` = `PB0..5` (D8–D13; `PB6..7` crystal), `PCINT8..13` = `PC0..5` (A0–A5; `PC6` RESET), `PCINT16..23` = `PD0..7` (D0–D7).
 
 > [!question]- Check (slide 9): Give the Uno pin for `INT1`, the `PCINT` number and bank for `D8` and `A5`, and state whether `INT0` can be reassigned to `D7`.
-> `INT1` = **`D3`** (`PD3`); `D8` (`PB0`) = **`PCINT0`** (bank 0); `A5` (`PC5`) = **`PCINT13`** (bank 1). **No**, `INT0` is hardwired to `PD2` (`D2`); `D7` (`PD7`/`PCINT23`) must use `PCINT2`.
+> - **`INT1`:** Uno **`D3`** (`PD3`); **`D8`** (`PB0`) = **`PCINT0`** (Port B, bank 0); **`A5`** (`PC5`) = **`PCINT13`** ($8 + 5$, Port C, bank 1).
+> - **Reassigning `INT0` to `D7`:** **No** — `INT0` is permanently hardwired to `PD2` (`D2`). `D7` (`PD7` = `PCINT23`) must use Port D's pin-change bank (`PCINT2_vect`).
 
 ### Slide 10 · AVR CPU block diagram during an interrupt
 ![[cmpe453_lecture_8_lecture8_p010.jpg]]
 
-- Block roles: **I/O Modules** set flags $\to$ **Interrupt Unit** arbitrates priority $\to$ **Status & Control** (`SREG.I`) gates entry $\to$ **Program Counter** pushes to stack in **Data SRAM** and loads vector from **Flash Program Memory**.
+- **Hardware dataflow on an interrupt:** **I/O Modules** latch hardware flags $\to$ **Interrupt Unit** arbitrates priority by lowest vector number $\to$ **Status & Control** (`SREG.I`) gates CPU entry.
+- Once accepted, the **Program Counter (`PC`)** pushes its 2-byte return address onto the stack in **Data SRAM** and loads the matching vector address from **Flash Program Memory**.
 
 > [!question]- Check (slide 10): Name the CPU block holding (a) the vector table, (b) the saved return address during an ISR, (c) the global `I` bit, and (d) priority arbitration.
-> (a) **Flash Program Memory** (`0x0000`–`0x0033`); (b) **Data SRAM** (stack); (c) **Status and Control** (`SREG`); (d) **Interrupt Unit**.
+> - **(a) Vector table:** **Flash Program Memory** (`0x0000`–`0x0033`); **(b) Saved return `PC`:** stack inside **Data SRAM**.
+> - **(c) Global `I` bit:** **Status and Control** (`SREG` bit 7); **(d) Priority arbitration:** **Interrupt Unit**.
 
 ## 6. External interrupt registers: `SREG`, `EIMSK`, `EICRA` (slides 11–13)
 
 ### Slide 11 · `SREG` and global interrupt enable (`I`)
 ![[cmpe453_lecture_8_lecture8_p011.jpg]]
 
-- `SREG` bit 7 (`I`) resets to **`0`** (all interrupts disabled). Control via `<avr/interrupt.h>` macros **`sei();`** (set `I=1`) and **`cli();`** (clear `I=0`). Bits 6..0 (`T H S V N Z C`) are ALU flags.
+- `SREG` bit 7 (`I`, Global Interrupt Enable) resets to **`0`**, blocking all maskable interrupts until software enables them; bits 6..0 (`T H S V N Z C`) hold ALU condition flags.
+- Toggle `I` via single-cycle `<avr/interrupt.h>` macros **`sei();`** (set `I = 1`, called last in init) and **`cli();`** (clear `I = 0`, used around short critical sections).
 
 > [!warning] Slide error (slide 11)
 > The slide says `I = 1` enables interrupts with their "**flag** bits set to 1"; it means their **enable (mask)** bits. Firing requires `flag` $\land$ `enable` $\land$ `I`.
 
 > [!question]- Check (slide 11): `INT0` is configured for falling edge. While `cli()` disables interrupts for $3\text{ ms}$, the button is pressed (a) once, (b) twice. What happens after `sei()` in each case?
-> (a) `INTF0` latches `1` while `I=0`; after `sei()` + 1 instruction, `ISR(INT0_vect)` runs **once** (delayed, not lost). (b) A 1-bit flag cannot count to 2, so the ISR still runs only **once** (one press is lost).
+> - **(a) One press during `cli()`:** Hardware still latches `INTF0 = 1` while `I = 0`; after `sei()` plus 1 main instruction, `ISR(INT0_vect)` executes **once** (delayed up to $3\text{ ms}$, not lost).
+> - **(b) Two presses during `cli()`:** `INTF0` is a single 1-bit flip-flop and cannot count to 2, so the second falling edge overwrites an already-set `1` — `ISR(INT0_vect)` still runs only **once** (one press is lost).
 
 ### Slide 12 · `EIMSK` (and `EIFR` write-1-to-clear)
 ![[cmpe453_lecture_8_lecture8_p012.jpg]]
@@ -144,7 +158,8 @@ slides: lectures/lecture_8/Lecture8.pdf
 - **`EIFR` (beyond slides):** holds `INTF1` (bit 1) and `INTF0` (bit 0). Hardware sets flags even when masked, auto-clears them on ISR entry, and software clears a stale flag by **writing `1`**: `EIFR = (1 << INTF0);` (always `=`, not `|=`).
 
 > [!question]- Check (slide 12): With `EIMSK = 0x02`, `I = 1`, and falling-edge mode on both pins, `PD2` falls and then `PD3` falls. Which ISR runs? What happens immediately if you later execute `EIMSK |= (1 << INT0);`, and how do you prevent it?
-> Only **`ISR(INT1_vect)`** runs (`0x02` enables only `INT1`); `PD2` still sets `INTF0`. Enabling `INT0` later fires `ISR(INT0_vect)` immediately for the stale edge unless you clear it first with **`EIFR = (1 << INTF0);`**.
+> - **Immediate behavior:** `EIMSK = 0x02` (`0b0000_0010`) enables only `INT1`, so only **`ISR(INT1_vect)`** runs for `PD3`, while the `PD2` falling edge still latches `INTF0 = 1` in `EIFR`.
+> - **Stale-flag trap & fix:** Executing `EIMSK |= (1 << INT0);` (`0x03`) immediately triggers `ISR(INT0_vect)` for that old edge; prevent it by clearing the stale W1C flag first with **`EIFR = (1 << INTF0);`**.
 
 ### Slide 13 · `EICRA` trigger sense control (`ISC11:10`, `ISC01:00`)
 ![[cmpe453_lecture_8_lecture8_p013.jpg]]
@@ -182,7 +197,8 @@ ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { copy = count; }  /* saves SREG, cli(), copie
 > - **Shared-port RMW race (beyond slides):** main's `LED_PORT ^= (1 << LED0);` compiles to 3 instructions (`in`/`eor`/`out`); if the ISR modifies `LED1` on the same port between `in` and `out`, main overwrites it.
 
 > [!question]- Check (slide 14): In `initInterrupt0()`, if a student writes `EICRA |= (1 << ISC01);` instead of `ISC00`, what does LED1 do after the first press and release? What happens if `EICRA` is left at `0`?
-> `ISC01` alone (`10`, falling edge) runs the ISR only on press, turning LED1 on; release never triggers the ISR, so **LED1 stays on forever**. `EICRA = 0` (low level) re-enters the ISR continuously while held (stalling LED0's blink) and still never clears LED1 on release.
+> - **`ISC01` only (`10`, falling edge):** The ISR runs only on press (turning LED1 ON) and never fires on the rising release edge, so **LED1 stays ON forever**.
+> - **`EICRA = 0` (`00`, low level):** While the button is held LOW, the ISR re-triggers continuously (letting main run only 1 instruction between calls, stalling LED0's blink), and releasing still fires no edge so LED1 remains ON.
 
 ## 8. Pin-change interrupts (slides 15–17)
 
@@ -205,7 +221,8 @@ ISR(PCINT2_vect) {
 > The slide says "all 8x3=24 I/O pins." ATmega328P has **23** PCINT pins (`PC7`/`PCINT15` does not exist), and only **20** are usable on Uno (`PB6..7` crystal, `PC6` RESET).
 
 > [!question]- Check (slide 15): A sensor on Uno `A0` outputs a high pulse, and `INT0`/`INT1` are busy. How do you trigger an action only on the **rising edge** using `PCINT`?
-> `A0` = `PC0` = `PCINT8` (bank 1, `PCINT1_vect`). Because PCINT fires on both edges, check the live level inside `ISR(PCINT1_vect)`: `if (PINC & (1 << PC0)) { /* rising edge */ }`.
+> - **Pin & bank setup:** `A0` = `PC0` = **`PCINT8`** (Port C, bank 1 $\to$ `PCMSK1 |= (1 << PCINT8);`, `PCICR |= (1 << PCIE1);`, `sei();`, vector **`ISR(PCINT1_vect)`**).
+> - **Software edge filter:** Because PCINT fires on both edges, read the live pin level inside the ISR and run the action only when HIGH: `if (PINC & (1 << PC0)) { /* rising edge */ }`.
 
 ### Slide 16 · The three PCINT banks and numbering rule
 ![[cmpe453_lecture_8_lecture8_p016.jpg]]
@@ -234,7 +251,8 @@ ISR(PCINT2_vect) {
 - **`PCIFR` (beyond slides):** holds `PCIF2..0` (bits 2..0); auto-cleared on ISR entry, or manually cleared by writing `1` (`PCIFR = (1 << PCIFn);`).
 
 > [!question]- Check (slide 17): Code sets `PCMSK0 |= (1 << PCINT4);` and calls `sei();`, yet `PB4` changes never invoke `ISR(PCINT0_vect)`. Which layer is missing, and what C line fixes it?
-> **Layer 2** (bank enable in `PCICR`) is missing. Fix: **`PCICR |= (1 << PCIE0);`** (`0x01`).
+> - **Missing gate:** **Layer 2** (the Port B bank enable bit `PCIE0` in `PCICR`) is still `0`, breaking the 3-layer AND chain (`PCINT4` $\land$ `PCIE0` $\land$ `SREG.I`).
+> - **Fix:** Add **`PCICR |= (1 << PCIE0);`** (`0x01`) before `sei();`.
 
 ## 9. Example 1: enable `PCINT10` on `PC2` (slides 18–20)
 
@@ -279,7 +297,8 @@ ISR(PCINT2_vect) {
 - Using `|=` preserves any other Port D pins (`PCINT16..23`) already enabled in `PCMSK2`.
 
 > [!question]- Check (slide 21): Why does `(1 << PCINT21)` equal `(1 << PD5)` in `PCMSK2`, and what is the hex value of `PCMSK2` if only `PD5` is enabled?
-> Both macros equal bit index **5** (pin 5 inside Port D), so `1 << 5 = 0b0010_0000` = **`0x20`**.
+> - **Macro equivalence:** In `<avr/io.h>`, each `PCINTk` macro expands to the pin's bit index inside its own 8-bit port (`PCINT21 = 21 - 16 = 5` and `PD5 = 5`), so both expressions shift `1` left by **5** positions.
+> - **Register calculation:** `PCMSK2 = (1 << 5) = 0b0010_0000` $\implies$ upper nibble `0010` (`2`), lower nibble `0000` (`0`) = **`0x20`**.
 
 ### Slide 22 · Layer 2 for bank 2 (`PCIE2`)
 ![[cmpe453_lecture_8_lecture8_p022.jpg]]
@@ -329,13 +348,19 @@ ISR(PCINT2_vect) {
 > - Local & global enable (`INT1` at b1): `EIMSK = (1 << INT1);` $\to$ `0b0000_0010` = **`0x02`**, followed by **`sei();`**.
 
 > [!question]- 2. Main loops `while (!done) {}` while an ISR sets `done = 1;`, but with `-Os` optimization main hangs forever. Why, and what is the one-word fix?
-> The compiler sees nothing in main modifying `done`, caches `0` in a register, and never re-reads SRAM. Fix: declare **`volatile`** `uint8_t done = 0;`.
+> - **Cause:** At `-Os`, the compiler sees no write to `done` inside `main()`, caches its initial `0` in a CPU register once, and loops forever without re-reading SRAM.
+> - **Fix:** Add the **`volatile`** qualifier (`volatile uint8_t done = 0;`) so every loop check reloads `done` directly from SRAM.
 
 > [!question]- 3. `volatile uint16_t ticks` increments in a timer ISR. Show numerically how an unprotected read in main around `0x02FF` $\to$ `0x0300` returns a corrupted value, and write the fix.
-> Main reads low byte `0xFF` $\to$ ISR increments `0x02FF` to `0x0300` $\to$ main reads high byte `0x03` $\to$ main gets **`0x03FF` (1023)**, which never occurred. Fix: `ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { copy = ticks; }`.
+> - **Step 1 (low byte read):** On 8-bit AVR, reading a 16-bit variable takes two separate byte loads; main reads the low byte first while `ticks = 0x02FF`, obtaining `lo = 0xFF`.
+> - **Step 2 (ISR fires mid-read):** The timer ISR preempts main and increments `ticks` from `0x02FF` (767) to `0x0300` (768).
+> - **Step 3 (torn high byte):** Main resumes and reads the updated high byte `hi = 0x03`, assembling **`0x03FF` (1023)** — a phantom value 255 ticks ahead that never existed!
+> - **Atomic fix:** Wrap the read with `<util/atomic.h>`: `ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { copy = ticks; }` (saves `SREG`, disables interrupts with `cli()`, copies both bytes, and restores `SREG`).
 
 > [!question]- 4. A falling-edge `INT0` ISR increments `count++`, but 10 button presses produce `count = 34`. Give the cause, two valid fixes, and why `_delay_ms(20)` in the ISR is wrong.
-> **Switch bounce** creates multiple falling edges per press. Fixes: ~100 nF hardware RC capacitor or ~20 ms non-blocking timestamp debounce in main. `_delay_ms(20)` inside an ISR keeps `I = 0` for 20 ms, blocking and dropping other interrupts.
+> - **Cause:** Mechanical **switch bounce** chatters between `0` and `1` for $1\text{–}20\text{ ms}$, generating multiple spurious falling edges per physical press.
+> - **Two valid fixes:** (1) Hardware RC low-pass filter (~$100\text{ nF}$ capacitor across the switch), or (2) non-blocking ~$20\text{ ms}$ timestamp debounce checked in main/timer.
+> - **Why `_delay_ms(20)` in an ISR is wrong:** `SREG.I = 0` throughout the ISR, so stalling for $20\text{ ms}$ blocks all other interrupts and drops UART bytes or timer ticks.
 
 > [!question]- 5. Decode `EIMSK = 0x03`, `EICRA = 0x0A`, `PCICR = 0x01`, `PCMSK0 = 0x01` (`I = 1`). If `PD2` falls, `PD3` falls, and `PB0` changes simultaneously, give the ISR execution order.
 > - `EIMSK = 0x03` (`0b0000_0011`): `INT1` (b1) and `INT0` (b0) both enabled.
@@ -344,7 +369,8 @@ ISR(PCINT2_vect) {
 > - **Execution order (lowest vector number first):** **`INT0_vect` (vec 2) $\to$ `INT1_vect` (vec 3) $\to$ `PCINT0_vect` (vec 4)**, with 1 main instruction between consecutive ISRs.
 
 > [!question]- 6. What happens at runtime when `ADIE` and `sei()` are enabled, but the code either omits `ISR(ADC_vect)` or misspells it as `ISR(ADC_Vect)`?
-> In both cases vector `0x002A` retains `__bad_interrupt` (misspelling gives only a compiler warning), which jumps to `0x0000` and **restarts the MCU** on the first completed conversion.
+> - **Vector table behavior:** In both cases, vector 22 (`0x002A`) retains the default `__bad_interrupt` handler (misspelling `ADC_Vect` produces only a compiler warning, not an error).
+> - **Runtime crash:** On the first completed ADC conversion, `__bad_interrupt` jumps to `0x0000`, silently **restarting the MCU** from reset.
 
 ## Links
 - Course index: [[README|CMPE453 Home]]

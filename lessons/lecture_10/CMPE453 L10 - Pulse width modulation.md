@@ -14,6 +14,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 > - **Fast PWM** (single-slope sawtooth): $f_{\text{PWM}} = f_{\text{clk}} / [N \times (1 + \text{TOP})]$ — highest frequency (LEDs, DACs, power). **Phase Correct PWM** (dual-slope triangle): $f_{\text{PWM}} = f_{\text{clk}} / (2 \times N \times \text{TOP})$ — center-aligned symmetry (motors). **Phase & Frequency Correct** (Timer1) updates at `BOTTOM` instead of `TOP`.
 > - Timer0 splits control across `TCCR0A` (`COM0A/B`, `WGM01:0`) and `TCCR0B` (`WGM02`, `CS02:00`), with flags in `TIFR0`. Includes slide 21 timing diagrams from `Lecture10.1_With_TimingDiags.pdf`.
 
+> [!tip] Paired Lab Connection
+> **Lab 6** (**PWM in STM32**, `CMPE453_Lab06_PWM_Section02.pdf`) transfers these exact hardware PWM concepts — prescaler, `TOP` (`ARR`), compare threshold (`CCR`), frequency, and duty-cycle scaling — from ATmega328P Timer0 directly onto the `STM32F407G-DISC1` (`TIM4` driving the Port D LEDs `PD12`–`PD15` introduced in [[CMPE453 L11 - ARM Cortex and STM32F4]] and [[CMPE453 L12 - ARM GPIO]]).
+
 ## 1. Motivation and theory of PWM (slides 2-4)
 
 ### Slide 2 · Why PWM for binary digital pins
@@ -23,7 +26,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Physical inertia—human vision above ~60 Hz, motor rotor inertia, or an RC filter—averages rapid switches into a steady effective output.
 
 > [!question]- Check (slide 2): Why can a binary 0 V / 5 V AVR pin smoothly dim an LED or run a DC motor at half speed without an external DAC?
-> Switching the pin rapidly lets the load's physical inertia (eye persistence for LEDs, mechanical inertia for motors) integrate the pulses into a continuous **time-averaged voltage** proportional to the ON fraction.
+> - **Physical low-pass averaging:** Switching the pin faster than the load can mechanically or visually respond (human eye persistence $>60\ \text{Hz}$, motor rotor inertia, or an RC filter) smooths the binary square wave into an effective DC level.
+> - **Linear voltage control:** The load integrates the pulses over each cycle, experiencing an average voltage $V_{\text{out}} = D \times 5\ \text{V}$ proportional to the ON fraction $D$.
 
 ### Slide 3 · Duty cycle and average voltage
 ![[cmpe453_lecture_10_lecture10_p003.jpg]]
@@ -36,12 +40,15 @@ slides: lectures/lecture_10/Lecture10.pdf
 > Slide 3 defines `Duty_Cycle = [ON_time / (ON_time + OFF_time)] * 100` (a **percentage**, e.g. `40`) and then writes `Output_Voltage = Duty_Cycle * Input_Voltage`. Always plug the **fractional** $D \in [0, 1]$ into $V_{\text{out}} = D \times V_{\text{in}}$ (e.g. $0.40 \times 5\ \text{V} = 2.0\ \text{V}$, never $40 \times 5 = 200\ \text{V}$).
 
 > [!question]- Check (slide 3): A 5 V PWM signal stays HIGH for $3\ \text{ms}$ and LOW for $7\ \text{ms}$ each cycle. Compute $T_{\text{total}}$, $f_{\text{PWM}}$, fractional $D$, and $V_{\text{out}}$.
-> $T_{\text{total}} = 10\ \text{ms}$, $f_{\text{PWM}} = 1 / 0.01\ \text{s} = \mathbf{100\ \text{Hz}}$, $D = 3 / 10 = \mathbf{0.30}$ ($30\%$), and $V_{\text{out}} = 0.30 \times 5\ \text{V} = \mathbf{1.5\ \text{V}}$.
+> - **Period & frequency:** $T_{\text{total}} = T_{\text{on}} + T_{\text{off}} = 3\ \text{ms} + 7\ \text{ms} = \mathbf{10\ \text{ms}} \implies f_{\text{PWM}} = 1 / 0.010\ \text{s} = \mathbf{100\ \text{Hz}}$.
+> - **Fractional duty cycle:** $D = T_{\text{on}} / T_{\text{total}} = 3\ \text{ms} / 10\ \text{ms} = \mathbf{0.30}$ ($30\%$).
+> - **Average output voltage:** $V_{\text{out}} = D \times V_{\text{in}} = 0.30 \times 5\ \text{V} = \mathbf{1.5\ \text{V}}$ (always use fractional $D$, never percentage `30`).
 
 ### Slide 4 · Fixed period, varying pulse width
 ![[cmpe453_lecture_10_lecture10_p004.jpg]]
 
-- All three traces share the **same period** $T_{\text{total}}$ (same frequency); only $T_{\text{on}}$ changes, scaling $V_{\text{out}}$ linearly: $25\% \to 1.25\ \text{V}$, $50\% \to 2.50\ \text{V}$, $75\% \to 3.75\ \text{V}$ on a 5 V pin.
+- All three oscilloscope traces share the **same fixed period** $T_{\text{total}}$ (constant PWM frequency); only the HIGH pulse width $T_{\text{on}}$ changes while $T_{\text{off}} = T_{\text{total}} - T_{\text{on}}$ adjusts in complement.
+- Because $V_{\text{out}} = D \times V_{\text{in}}$ scales linearly with pulse width on a 5 V pin, $25\%$ duty delivers **$1.25\ \text{V}$**, $50\%$ delivers **$2.50\ \text{V}$**, and $75\%$ delivers **$3.75\ \text{V}$**.
 
 > [!question]- Check (slide 4): For a 5 V PWM signal with fixed period $T_{\text{total}} = 200\ \mu\text{s}$, fill in $(T_{\text{on}}, T_{\text{off}}, V_{\text{out}})$ at 25% and 75% duty cycle.
 > - **25%:** $T_{\text{on}} = \mathbf{50\ \mu\text{s}}$, $T_{\text{off}} = \mathbf{150\ \mu\text{s}}$, $V_{\text{out}} = \mathbf{1.25\ \text{V}}$.
@@ -56,7 +63,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Practical targets: $>100\text{–}200\ \text{Hz}$ avoids visible LED flicker, and $>20\ \text{kHz}$ keeps motor/audio switching above human hearing.
 
 > [!question]- Check (slide 5): A 5 V PWM signal runs at $f_{\text{PWM}} = 25\ \text{kHz}$ with $T_{\text{on}} = 12\ \mu\text{s}$. Find $T_{\text{total}}$, $D$, $V_{\text{mean}}$, and the effect of doubling $f_{\text{PWM}}$ to $50\ \text{kHz}$ at the same $D$.
-> $T_{\text{total}} = \mathbf{40\ \mu\text{s}}$, $D = 12 / 40 = \mathbf{30\%}$, $V_{\text{mean}} = \mathbf{1.5\ \text{V}}$. Doubling $f_{\text{PWM}}$ leaves $V_{\text{mean}} = 1.5\ \text{V}$ unchanged while halving the ripple period ($20\ \mu\text{s}$) for a smoother filtered signal.
+> - **Period & duty cycle:** $T_{\text{total}} = 1 / 25\,000\ \text{Hz} = \mathbf{40\ \mu\text{s}}$; $D = T_{\text{on}} / T_{\text{total}} = 12 / 40 = \mathbf{0.30}$ (**$30\%$**).
+> - **Mean voltage:** $V_{\text{mean}} = D \times V_{\text{in}} = 0.30 \times 5\ \text{V} = \mathbf{1.5\ \text{V}}$.
+> - **Doubling $f_{\text{PWM}}$ to $50\ \text{kHz}$ (same $D$):** $V_{\text{mean}}$ stays **$1.5\ \text{V}$**, while the ripple period halves from $40\ \mu\text{s}$ to **$20\ \mu\text{s}$**, producing a smoother filtered output.
 
 ### Slide 6 · Low-pass filtering and ripple time
 ![[cmpe453_lecture_10_lecture10_p006.jpg]]
@@ -65,7 +74,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Because $T_{\text{ripple}} \propto 1 / f_{\text{PWM}}$, raising $f_{\text{PWM}}$ far above the filter cutoff $f_c = 1 / (2\pi RC)$ sharply reduces ripple amplitude.
 
 > [!question]- Check (slide 6): In Figure 10-1, where along the reconstructed sine wave are the top PWM pulses widest vs narrowest, and what happens to ripple time if $f_{\text{PWM}}$ quadruples?
-> Pulses are **widest** at the sine wave **peak** and **narrowest** at the **trough**. Quadrupling $f_{\text{PWM}}$ shrinks ripple time to **one-quarter** ($T_{\text{ripple}} = 1 / f_{\text{PWM}}$).
+> - **Pulse width mapping:** Pulses are **widest** (highest duty cycle) at the sine-wave **peak** and **narrowest** (lowest duty cycle) at the **trough**.
+> - **Ripple time scaling:** Since $T_{\text{ripple}} = 1 / f_{\text{PWM}}$, quadrupling $f_{\text{PWM}}$ shrinks the ripple period to **one-quarter** ($T_{\text{ripple}} / 4$).
 
 ## 3. Software PWM: LED brightening and dimming (slides 7-8)
 
@@ -79,7 +89,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 > Slide 7's margin note writes `delay: m sec. per step`, but the code calls `_delay_us(LED_DELAY)` with `LED_DELAY = 20` **microseconds** (confirmed by slide 8's $T = 255 \times 20\ \mu\text{s} = 5.1\ \text{ms}$; 20 ms would give a 5.1-second period).
 
 > [!question]- Check (slide 7): Trace `pwmAllPins(255)`: how many iterations stay HIGH, and why does hardware PWM outperform `pwmAllPins()` in real embedded systems?
-> Since `i` runs `0..254`, `i >= 255` is **never true**, so `LED_PORT` stays `0xff` for all 255 steps (**100% duty**). Hardware PWM runs in timer silicon with **zero CPU blocking** and immunity to interrupt jitter.
+> - **Trace `pwmAllPins(255)`:** Loop index `i` runs `0..254`, so `i >= 255` is **never true** — `LED_PORT` stays `0xff` for all **255 iterations** (**100% duty cycle**).
+> - **Why hardware PWM wins:** Timer silicon toggles `OCnx` autonomously with **zero CPU blocking** and complete immunity to interrupt latency or loop-overhead jitter.
 
 ### Slide 8 · Software PWM timing and overhead
 ![[cmpe453_lecture_10_lecture10_p008.jpg]]
@@ -88,7 +99,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Real measured frequency is slightly **lower** because loop overhead (`i++`, comparison, branching, port write) adds cycles to every iteration.
 
 > [!question]- Check (slide 8): If `LED_DELAY` is changed from `20` to `10` $\mu\text{s}$ (keeping $N = 255$) and you call `pwmAllPins(51)`, compute $T$, ideal $f_{\text{PWM}}$, duty cycle, and whether the real frequency is slightly higher or lower.
-> $T \approx 255 \times 10\ \mu\text{s} = \mathbf{2.55\ \text{ms}}$, $f_{\text{PWM}} \approx \mathbf{392.2\ \text{Hz}}$, $D = 51 / 255 = \mathbf{20\%}$. Real frequency is **slightly lower** due to per-iteration loop instruction overhead.
+> - **Ideal period & frequency:** $T \approx N \times \text{LED\_DELAY} = 255 \times 10\ \mu\text{s} = \mathbf{2.55\ \text{ms}} \implies f_{\text{PWM}} \approx 1 / 0.00255\ \text{s} = \mathbf{392.2\ \text{Hz}}$.
+> - **Duty cycle:** $D = 51 / 255 = \mathbf{0.20}$ (**$20.0\%$**).
+> - **Measured vs ideal:** Real frequency is **slightly lower** because `for`-loop increments, comparisons, branches, and port writes add extra CPU cycles to every iteration, lengthening $T$.
 
 ## 4. Hardware PWM on the ATmega328P (slides 9-11)
 
@@ -101,7 +114,8 @@ slides: lectures/lecture_10/Lecture10.pdf
   - **Timer2 (8-bit):** `OC2A` = `PB3` (D11), `OC2B` = `PD3` (D3).
 
 > [!question]- Check (slide 9): State the total number of hardware PWM pins on the ATmega328P and map `OC0A`, `OC0B`, `OC1A`, and `OC1B` to their AVR port pins.
-> **6 hardware PWM pins** (2 per timer): `OC0A` = **`PD6`**, `OC0B` = **`PD5`**, `OC1A` = **`PB1`**, `OC1B` = **`PB2`**.
+> - **Total hardware PWM pins:** **6** (two independent compare channels per timer across Timer0, Timer1, and Timer2).
+> - **Pin map:** `OC0A` = **`PD6`** (Uno D6), `OC0B` = **`PD5`** (Uno D5), `OC1A` = **`PB1`** (Uno D9), `OC1B` = **`PB2`** (Uno D10).
 
 ### Slide 10 · Three PWM modes and dual channels
 ![[cmpe453_lecture_10_lecture10_p010.jpg]]
@@ -110,7 +124,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Pairing `OCRnA` and `OCRnB` onto one `TCNTn` yields two **synchronized** outputs with a **shared frequency** and **independent duty cycles**.
 
 > [!question]- Check (slide 10): Can `OC2A` and `OC2B` run at two different PWM frequencies simultaneously? Explain using their timer architecture.
-> **No.** Both compare against the **same shared `TCNT2` counter**, so they share one period/frequency and only have independent duty cycles (`OCR2A` vs `OCR2B`).
+> - **Answer:** **No** — `OC2A` (`PB3`) and `OC2B` (`PD3`) are locked to the exact same PWM frequency.
+> - **Architectural reason:** Both channels compare against the **same shared `TCNT2` counter**, so they share one period/frequency and only have independent duty cycles (`OCR2A` vs `OCR2B`).
 
 ### Slide 11 · Dual-channel compare trace on Timer2
 ![[cmpe453_lecture_10_lecture10_p011.jpg]]
@@ -156,7 +171,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 > 2. Bullet 4 claims `OCFnx` is set when `TCNTn` hits `TOP`. Actually, **`OCFnx`** sets on compare match (`TCNTn == OCRnx`), and **`TOVn`** sets at **`BOTTOM` (`0`)** (verified in Fig. 14-7 on slide 21). *(Minor spelling slips: `none-inverting` on slide 13, `Prescaller_value` on slide 14.)*
 
 > [!question]- Check (slide 13): At $f_{\text{clk}} = 16\ \text{MHz}$, $N = 64$, `TOP = 255` in non-inverting Phase Correct PWM, find $f_{\text{PWM}}$, explain why the cycle is `510` ticks (not `512`), and state what happens to `OCnx` on up-match vs down-match.
-> $f_{\text{PWM}} = \frac{16\,000\,000}{2 \times 64 \times 255} \approx \mathbf{490.20\ \text{Hz}}$. `0` and `255` are visited only once per up-down triangle ($255 + 255 = 510$). Non-inverting clears `OCnx` **LOW** while up-counting and sets it **HIGH** while down-counting.
+> - **Frequency:** $f_{\text{PWM}} = \dfrac{f_{\text{clk}}}{2 \times N \times \text{TOP}} = \dfrac{16\,000\,000}{2 \times 64 \times 255} = \dfrac{16\,000\,000}{32\,640} \approx \mathbf{490.20\ \text{Hz}}$.
+> - **Why 510 ticks:** `TCNTn` counts `0 -> 255 -> 0` visiting the endpoints `0` (`BOTTOM`) and `255` (`TOP`) only once per triangle wave ($255\text{ up} + 255\text{ down} = \mathbf{510}$ ticks, not $2 \times 256 = 512$).
+> - **Non-inverting pin transitions:** `OCnx` clears **LOW** on compare match while up-counting and sets **HIGH** on compare match while down-counting, producing center-aligned pulses.
 
 ### Slide 14 · Phase and Frequency Correct PWM
 ![[cmpe453_lecture_10_lecture10_p014.jpg]]
@@ -165,7 +182,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 - When changing `TOP` dynamically (Timer1 only on ATmega328P), Phase Correct latches updates at **`TOP`** (causing one asymmetric cycle), whereas **Phase and Frequency Correct** latches at **`BOTTOM` (`0`)** so every half-period stays symmetric.
 
 > [!question]- Check (slide 14): When do Phase Correct and Phase & Frequency Correct PWM differ, and where on the triangle wave does each latch a new `TOP` value?
-> They differ only when **`TOP` changes during operation**: Phase Correct updates at **`TOP`** (briefly asymmetric), while Phase & Frequency Correct updates at **`BOTTOM` (`0`)** to preserve symmetry.
+> - **When they differ:** Both modes behave identically whenever `TOP` is fixed; they differ **only when `TOP` is modified dynamically** during operation (Timer1 on `ATmega328P`).
+> - **Latch points:** **Phase Correct** latches the new `TOP` at **`TOP`** (producing one asymmetric cycle), whereas **Phase & Frequency Correct** latches at **`BOTTOM` (`0`)** to preserve half-period symmetry.
 
 ## 7. Timer0 8-bit PWM architecture and modes (slides 15-16)
 
@@ -176,18 +194,21 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Sharing `TCNT0` guarantees `OC0A` (`PD6`) and `OC0B` (`PD5`) are phase-synchronized.
 
 > [!question]- Check (slide 15): Trace what happens inside the block diagram when `TCNT0` equals `OCR0A`: which flag fires and which block actually toggles `OC0A`?
-> The **8-bit comparator** asserts `OCF0A` (interrupt request) and signals the **Waveform Generator**, which drives `OC0A` according to `WGM` and `COM0A1:0`.
+> - **Flag assertion:** The **8-bit comparator** detects `TCNT0 == OCR0A` and raises **`OCF0A`** (bit 1 of `TIFR0`) as an interrupt/status flag.
+> - **Pin control:** Simultaneously, the comparator signals the **Waveform Generator**, which drives `OC0A` (`PD6`) according to `WGM02:0` and `COM0A1:0`.
 
 ### Slide 16 · Timer0's four PWM modes
 ![[cmpe453_lecture_10_lecture10_p016.jpg]]
 
-- Timer0 supports fixed `TOP = 0xFF` (Mode 1 Phase Correct, Mode 3 Fast) and variable `TOP = OCR0A` (Mode 5 Phase Correct, Mode 7 Fast), each in non-inverting or inverting polarity.
+- Timer0 provides four hardware PWM modes selected by `WGM02:0`: **fixed `TOP = 0xFF`** (Mode 1 Phase Correct, Mode 3 Fast PWM) and **variable `TOP = OCR0A`** (Mode 5 Phase Correct, Mode 7 Fast PWM) for custom frequencies.
+- Each mode supports both **non-inverting** (`COM0x1:0 = 10`) and **inverting** (`COM0x1:0 = 11`) polarity across the two compare channels, trading fixed-`TOP` dual-channel duty control against variable-`TOP` exact frequency tuning.
 
 > [!warning] Watch out
 > In Timer0's variable-`TOP` modes (Mode 5 or Mode 7), `OCR0A` sets the **frequency**, so `OC0A` (`PD6`) cannot generate variable duty cycles (only disconnected or 50% toggle). You must output variable-duty PWM on **`OC0B` (`PD5`)** using `OCR0B <= OCR0A`.
 
 > [!question]- Check (slide 16): You put Timer0 in Mode 7 (Fast PWM, `TOP = OCR0A`) for an exact $10\ \text{kHz}$ frequency. Which pin (`OC0A` or `OC0B`) must output a variable 10%–90% duty cycle, and why?
-> **`OC0B` (`PD5`)** via `OCR0B`, because `OCR0A` is occupied defining `TOP` (frequency) and cannot independently control duty cycle on `OC0A`.
+> - **Required output pin:** **`OC0B` (`PD5`)**, controlled by writing `0..OCR0A` into **`OCR0B`**.
+> - **Why not `OC0A`:** In Mode 7, `OCR0A` is dedicated to holding **`TOP`** (which fixes the $10\ \text{kHz}$ period), so it cannot independently vary the duty cycle on `OC0A`.
 
 ## 8. Timer0 control and flag registers on ATmega328P (slides 17-19)
 
@@ -219,18 +240,21 @@ slides: lectures/lecture_10/Lecture10.pdf
 ### Slide 19 · `TIFR0`, `TCNT0`, `OCR0A`, and `OCR0B`
 ![[cmpe453_lecture_10_lecture10_p019.jpg]]
 
-- Unlike ATmega32's shared `TIFR`, ATmega328P gives Timer0 its own **`TIFR0`**: bit `0` = `TOV0` (`0x01`), bit `1` = `OCF0A` (`0x02`), bit `2` = `OCF0B` (`0x04`) — clear any flag in software by writing **`1`** to it.
+- Unlike ATmega32's shared `TIFR`, ATmega328P gives Timer0 its own dedicated flag register **`TIFR0`**: bit `0` = `TOV0` (`0x01`), bit `1` = `OCF0A` (`0x02`), and bit `2` = `OCF0B` (`0x04`), alongside 8-bit `TCNT0`, `OCR0A`, and `OCR0B`.
+- Because `TIFR0` is a **write-1-to-clear (W1C)** register, clear a flag in software with direct assignment `=` (e.g., `TIFR0 = (1 << OCF0B);`) — **never** read-modify-write `|=`, which would accidentally clear any other already-set flags!
 
-> [!question]- Check (slide 19): Give the hex masks for `TOV0`, `OCF0A`, and `OCF0B` in `TIFR0`, and state how to clear `OCF0B` without an ISR.
-> `TOV0 = 0x01`, `OCF0A = 0x02`, `OCF0B = 0x04`. Clear `OCF0B` by writing a logic `1` to bit 2: `TIFR0 |= (1 << OCF0B);` (or `TIFR0 = (1 << OCF0B);`).
+> [!question]- Check (slide 19): Give the hex masks for `TOV0`, `OCF0A`, and `OCF0B` in `TIFR0`, and state how to clear `OCF0B` without an ISR (and why `|=` is a bug).
+> - **Bit masks in `TIFR0`:** `TOV0` (b0) = **`0x01`**, `OCF0A` (b1) = **`0x02`**, `OCF0B` (b2) = **`0x04`**.
+> - **Correct clear statement:** **`TIFR0 = (1 << OCF0B);`** (writes `0b0000_0100 = 0x04`, writing `1` to bit 2 and `0` to all other bits).
+> - **Why `|=` is a hardware bug:** `TIFR0` is a **write-1-to-clear (W1C)** flag register, so read-modify-write (`|=`) on `TIFR0` reads other already-set flags (`TOV0`, `OCF0A`) as `1` and writes `1` back to them, **accidentally clearing them**!
 
 ## 9. Worked Fast PWM program on Timer0 (slide 20)
 
 ### Slide 20 · Bare-metal Timer0 Fast PWM on `PD6` (`OC0A`)
 ![[cmpe453_lecture_10_lecture10_p020.jpg]]
 
-- Three register knobs: **`WGM`** (how it counts), **`COM`** (pin polarity), **`CS`** (prescaler/starts clock).
-- Always set `DDRD |= (1 << DDD6);` — Timer0 cannot drive `PD6` unless its data-direction bit is configured as output.
+- Bare-metal Timer0 PWM setup configures three register knobs: **`WGM`** (waveform mode in `TCCR0A`/`TCCR0B`), **`COM`** (output pin polarity in `TCCR0A`), and **`CS`** (clock prescaler in `TCCR0B`, which starts the timer).
+- Always configure the physical pin as an output via `DDRD |= (1 << DDD6);` — `COM0A1:0` connects the Waveform Generator to `PD6`, but `DDRD` defaults to `0` (input) and blocks output drive until set.
 
 > [!warning] Slide error
 > Three pitfalls in slide 20's listing:
@@ -271,7 +295,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 
 ## Check yourself
 > [!question]- 1. At $f_{\text{clk}} = 16\ \text{MHz}$, Timer0 runs with prescaler $N = 256$ and fixed `TOP = 255`. Compute exact $f_{\text{PWM}}$ in (a) Fast PWM and (b) Phase Correct PWM, and explain why their ratio is $510 / 256$ instead of exactly $2$.
-> (a) Fast: $16\,000\,000 / (256 \times 256) = \mathbf{244.14\ \text{Hz}}$. (b) Phase Correct: $16\,000\,000 / (2 \times 256 \times 255) = \mathbf{122.55\ \text{Hz}}$. Fast counts $255 + 1 = 256$ ticks while Phase Correct visits `0` and `255` once per up-down triangle ($2 \times 255 = 510$ ticks).
+> - **(a) Fast PWM:** $f_{\text{PWM, Fast}} = \dfrac{16\,000\,000}{256 \times (1 + 255)} = \dfrac{16\,000\,000}{65\,536} = \mathbf{244.14\ \text{Hz}}$ (`256` ticks/cycle).
+> - **(b) Phase Correct PWM:** $f_{\text{PWM, PC}} = \dfrac{16\,000\,000}{2 \times 256 \times 255} = \dfrac{16\,000\,000}{130\,560} = \mathbf{122.55\ \text{Hz}}$ (`510` ticks/cycle).
+> - **Why ratio is $510 / 256$ (not 2):** Fast PWM uses $255 + 1 = 256$ ticks (including the wrap clock), whereas Phase Correct visits `0` and `255` once per up-down triangle ($255 + 255 = 510$ ticks, not 512).
 
 > [!question]- 2. Design an **exact $10\ \text{kHz}$**, **30% duty** non-inverting Fast PWM on Timer0 (`16 MHz`, $N = 8$). Specify the mode (`0..7`), `OCR0A`, output pin, and `OCR0B`.
 > - **Mode:** **Mode 7** (`WGM02:0 = 111`, Fast PWM with variable `TOP = OCR0A`).
@@ -279,7 +305,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 > - **Output pin & `OCR0B`:** Since `OCR0A` defines `TOP`, output variable duty on **`OC0B` (`PD5`)**. Need $0.30 \times 200 = 60$ HIGH ticks $\implies \text{OCR0B} + 1 = 60 \implies$ **`OCR0B = 59`**.
 
 > [!question]- 3. Why does non-inverting Fast PWM with `OCR0A = 0` leave an LED dimly glowing, and how does Phase Correct PWM solve it without disconnecting the pin?
-> Fast PWM sets `OC0A` HIGH at `BOTTOM` and clears it one clock after `TCNT0 == 0`, creating a **1-tick spike** ($D = 1 / 256 \approx 0.39\%$). Phase Correct PWM has $D = \text{OCR0A} / \text{TOP} = 0 / 255 = \mathbf{0\%}$ with no glitch.
+> - **Fast PWM 1-tick glitch:** Non-inverting Fast PWM sets `OC0A` HIGH at `BOTTOM` and clears it one clock after `TCNT0 == 0`, producing a **1-tick spike** ($D = (0 + 1) / 256 = 0.39\%$) that dimly lights an LED.
+> - **Phase Correct solution:** Dual-slope Phase Correct PWM obeys $D = \text{OCR0A} / \text{TOP} = 0 / 255 = \mathbf{0\%}$, outputting a clean constant LOW with no spike.
 
 > [!question]- 4. Drive `OC0A` at 20% duty and `OC0B` at 80% duty simultaneously at $\approx 977\ \text{Hz}$ (`16 MHz`, non-inverting Fast PWM, `TOP = 255`). Give `DDRD` bits, `TCCR0A`, `TCCR0B`, `OCR0A`, and `OCR0B`.
 > - **Pin directions:** `DDRD |= (1 << DDD6) | (1 << DDD5);` (`OC0A = PD6`, `OC0B = PD5`).
@@ -288,7 +315,8 @@ slides: lectures/lecture_10/Lecture10.pdf
 > - **Compare values:** $\text{OCR0A} = \text{round}(0.20 \times 256) - 1 = 51 - 1 =$ **`50`** ($51 / 256 = 19.92\%$); $\text{OCR0B} = \text{round}(0.80 \times 256) - 1 = 205 - 1 =$ **`204`** ($205 / 256 = 80.08\%$).
 
 > [!question]- 5. A student forgets `DDRD |= (1 << DDD6);` in the slide 20 program. What shows up on `PD6` on an oscilloscope, and why?
-> **No PWM output** (floating high-impedance input). Enabling `COM0A1:0` routes the Waveform Generator to the pin, but `DDRD` defaults to `0` (input) and still gates the physical output driver.
+> - **Oscilloscope reading:** **No PWM output** — `PD6` remains a floating high-impedance input (`0 V` / noise).
+> - **Hardware reason:** Setting `COM0A1:0` routes the Timer0 Waveform Generator to `OC0A`, but `DDRD` resets to `0` (input) and still gates the physical output driver until `DDD6` is set to `1`.
 
 ## Links
 - Course index: [[README|CMPE453 Home]]

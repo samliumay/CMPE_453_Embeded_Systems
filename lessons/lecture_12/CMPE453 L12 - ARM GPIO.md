@@ -15,6 +15,10 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > - **`GPIOx->IDR`** reads live input levels (blue button `PA0` on `STM32F407G-DISC1` is **active-high** via external pull-down).
 > - Above bare-metal registers sit **HAL** (`HAL_GPIO_WritePin`/`TogglePin`, portable across STM32, needs port & pin) and **BSP** (`BSP_LED_Toggle(LED6)`, board-specific wrapper on HAL hiding port & pin). `HAL_Delay()` is **blocking** and stalls button polling.
 
+> [!tip] Paired Lab Connection
+> - **Lab 5** (**STM32F407 ARM GPIO LED Blinking**, `CMPE453_Lab05_GPIO_Section02.pdf`): directly implements this lecture's bare-metal (`RCC->AHB1ENR`, `MODER`, `BSRR`, `IDR`) and HAL (`HAL_GPIO_WritePin`, `HAL_Delay`) control of user button `PA0` and the four Port D compass LEDs (`PD12`–`PD15`).
+> - **Lab 6** (**PWM in STM32**, `CMPE453_Lab06_PWM_Section02.pdf`): reconfigures those same `PD12`–`PD15` pins in `GPIOD->MODER` from General-Purpose Output (`01`) to **Alternate Function (`10`)** so `TIM4_CH1..CH4` can drive hardware PWM dimming.
+
 ## 1. AVR vs STM32F4 GPIO: the three-step workflow and clock gating (slide 2)
 
 ### Slide 2 · Mandatory 3-step STM32 GPIO workflow
@@ -28,7 +32,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > - Source PDF filename typo: `Lecture12_ARM_GPI0.pdf` uses digit **`0`** instead of letter **`O`** (and slide 1 writes `Led` instead of `LED`). Hardware and C code always use **`GPIO`**.
 
 > [!question]- Check (slide 2): Why do STM32F4 GPIO programs fail silently if you skip Step 1, and what are the three ordered steps?
-> Peripheral clocks reset **OFF** for power management, so unclocked GPIO registers ignore writes without throwing an error. Steps: **(1) Enable GPIO clock**, **(2) Configure GPIO mode**, **(3) Read / write GPIO**.
+> - **Why silent failure occurs:** Every peripheral clock resets **OFF** (clock gating saves dynamic power), so unclocked GPIO registers silently ignore writes to `MODER`/`ODR`/`BSRR` without raising a fault.
+> - **Mandatory 3-step sequence:** **(1) Enable GPIO port clock** (`RCC->AHB1ENR`) $\to$ **(2) Configure pin mode** (`GPIOx->MODER`) $\to$ **(3) Read / write GPIO** (`IDR` / `ODR` / `BSRR`).
 
 ## 2. Step 1: Enabling GPIO clocks via `RCC->AHB1ENR` and the AHB bus (slides 3-4)
 
@@ -44,7 +49,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > - Slide 3 loosely says `AHB1ENR` *"powers up"* parts of the MCU — strictly, it enables the **clock signal** (clock gating) rather than switching a voltage rail.
 
 > [!question]- Check (slide 3): Write one C statement to enable clocks for both `GPIOA` (button) and `GPIOD` (LEDs) safely, and state what breaks if you write `=` instead of `|=`.
-> `RCC->AHB1ENR |= (1U << 0) | (1U << 3);`. Writing `=` clears all other bits in `AHB1ENR`, shutting down any previously enabled AHB1 peripherals (other GPIO ports, `DMA`, `CRC`).
+> - **Bit mapping in `RCC->AHB1ENR`:** `GPIOAEN` = bit **`0`** (`1U << 0` = `0x01`) and `GPIODEN` = bit **`3`** (`1U << 3` = `0x08`), combined mask = `0x09`.
+> - **Safe C statement:** `RCC->AHB1ENR |= (1U << 0) | (1U << 3);` (sets bits `0` and `3` while keeping all other bits intact).
+> - **Why `=` breaks the system:** Direct assignment writes `0` to every other bit in `AHB1ENR`, immediately disabling clocks to all previously enabled AHB1 peripherals (other GPIO ports, `DMA`, `CRC`).
 
 ### Slide 4 · AHB1 / AHB2 bus domains and `RCC->` struct pointer
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p004.jpg]]
@@ -53,7 +60,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 - CMSIS maps peripheral register blocks as C structs (`RCC_TypeDef *` at `0x40023800`), so **`RCC->AHB1ENR`** dereferences a struct pointer to the register at offset `0x30`.
 
 > [!question]- Check (slide 4): Expand **AHB**, explain what the `->` operator means in `RCC->AHB1ENR`, and list the peripherals on **AHB1** vs **AHB2**.
-> **Advanced High-Performance Bus**. `->` accesses the `AHB1ENR` register member through the CMSIS struct pointer `RCC` (`RCC_TypeDef *`). **AHB1:** `GPIO`, `DMA`, `RCC`, `CRC`; **AHB2:** `USB OTG FS`, camera (`DCMI`).
+> - **Acronym & C operator:** **AHB** = **Advanced High-Performance Bus**; `->` dereferences the CMSIS struct pointer `RCC` (`RCC_TypeDef *` at `0x40023800`) to access its `AHB1ENR` register field.
+> - **Bus domains:** **AHB1** carries `GPIO`, `DMA`, `RCC`, and `CRC`; **AHB2** carries `USB OTG FS` and the camera interface (`DCMI`).
 
 ## 3. Step 2: Configuring pin modes with `GPIOx->MODER` (slide 5)
 
@@ -80,7 +88,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 - **`GPIOx->BSRR = (1U << 12)`** compiles to **1 atomic `STR`** — faster, zero ISR race window, and capable of setting and resetting different pins on the same port in one cycle.
 
 > [!question]- Check (slide 6): Trace the exact 3-instruction sequence of `GPIOD->ODR |= (1U << 12);` and explain how an ISR modifying `PD14` loses its update unless both use `BSRR`.
-> `ODR |=` runs `LDR` (reads `ODR` with `PD14 = 0`) $\to$ `ORR` $\to$ `STR`. If the ISR sets `PD14 = 1` between `LDR` and `STR`, main's `STR` writes back the stale `PD14 = 0`. `BSRR` uses a **single atomic `STR`** where `0` bits have no effect.
+> - **3-instruction RMW (`ODR |=`):** `LDR` (reads current `ODR` with `PD14 = 0`) $\to$ `ORR` (sets bit 12 in a CPU register) $\to$ `STR` (writes the whole register back).
+> - **ISR race hazard:** If an ISR preempts between `LDR` and `STR` and sets `PD14 = 1`, main's subsequent `STR` writes back its stale copy with `PD14 = 0`, erasing the ISR's update.
+> - **Why `BSRR` eliminates the race:** `GPIOD->BSRR = (1U << 12);` executes as a **single atomic `STR`** where `0` bits take no action, leaving `PD14` untouched.
 
 ### Slide 7 · `GPIOx->BSRR` bit layout (`BS`/`BR`) and priority
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p007.jpg]]
@@ -93,8 +103,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > - **Never forget `+ 16` to reset:** `GPIOD->BSRR = (0 << 12);` does **nothing** (`0` = no action); clearing `PD12` requires `GPIOD->BSRR = (1U << 28);`.
 
 > [!question]- Check (slide 7): Trace what happens to Port D after (a) `GPIOD->BSRR = 0;` and (b) `GPIOD->BSRR = (1U << 5) | (1U << 21);`.
-> (a) **Nothing changes** (`0` bits mean no action; clearing `PD12..15` needs `0xFU << 28`).
-> (b) Bit `5` = `BS5` and bit `21` ($5 + 16$) = `BR5`; by the hardware priority rule, **`BS5` wins** and `PD5` is **SET (`1`)**.
+> - **(a) `GPIOD->BSRR = 0;`:** **Nothing changes** on Port D — in `BSRR`, writing `0` to any `BSy`/`BRy` bit means **no action** (clearing `PD12..15` requires writing `1`s to bits `28..31`, i.e., `0xFU << 28`).
+> - **(b) Bit decode:** Bit **`5`** = `BS5` (SET `PD5`), and bit **`21`** ($5 + 16$) = `BR5` (RESET `PD5`).
+> - **Hardware priority rule:** When both `BSx` and `BRx` are written `1` simultaneously, **`BSx` (SET) wins**, so `PD5` is driven **HIGH (`1`)**.
 
 ## 5. Reading digital inputs with `IDR`: User button `PA0` and Green LED `PD12` (slide 8)
 
@@ -105,7 +116,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 - Unlike typical active-low AVR pull-up buttons ([[CMPE453 L04 - Digital input and pull-ups]]), `STM32F407G-DISC1`'s blue button `B1` (`PA0`) has an external **pull-down** to GND and switches to `3.3 V`, making it **active-high** (pressed = `1`).
 
 > [!question]- Check (slide 8): In slide 8's button-LED snippet, explain (a) why the `else` branch writes `1 << 28`, (b) why pressed evaluates true (`1`), and (c) which two `RCC->AHB1ENR` bits must be set first.
-> (a) `28 = 12 + 16` is `BR12` in `GPIOD->BSRR`, resetting `PD12` OFF. (b) `B1` (`PA0`) is wired **active-high** (external pull-down, switches to `3.3 V`). (c) Bits **`0` (`GPIOAEN`)** and **`3` (`GPIODEN`)**.
+> - **(a) Why bit `28` (`1U << 28`):** In `GPIOD->BSRR`, reset bits sit in the upper half-word at **`BRn = n + 16`**; for Green LED `PD12` ($n = 12$), `BR12 = 12 + 16 =` **bit `28`**, atomically resetting `PD12` LOW (OFF).
+> - **(b) Active-high button logic:** On `STM32F407G-DISC1`, blue button `B1` (`PA0`) has an external pull-down to GND and switches to `3.3 V` when pressed, so `GPIOA->IDR & (1U << 0)` is non-zero (`1`) while held.
+> - **(c) Required clock bits:** Both **`bit 0` (`GPIOAEN`)** for input `PA0` and **`bit 3` (`GPIODEN`)** for output `PD12` must be set via `RCC->AHB1ENR |= (1U << 0) | (1U << 3);`.
 
 ## 6. Hardware Abstraction Layer (HAL), Board Support Package (BSP), and CubeIDE navigation (slides 9-11)
 
@@ -122,7 +135,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > - Slide 9 lists `BSP_LED_Toggle(LED6);` under **"HAL library:"** — `BSP_*` belongs to the **Board Support Package**, a layer **above** HAL.
 
 > [!question]- Check (slide 9): Compare `HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_15)` and `BSP_LED_Toggle(LED6)` in what hardware details each hides and which one survives moving to a custom STM32F407 PCB.
-> **HAL** hides registers (`MODER`, `BSRR`, `ODR`) but still requires port and pin — it **survives** a custom PCB by updating the port/pin arguments. **BSP** wraps HAL to hide even port/pin behind `LED6`, tying it to the Discovery board.
+> - **HAL (`HAL_GPIO_TogglePin`):** Hides internal registers (`MODER`, `BSRR`, `ODR`) but still takes `(port, pin)` arguments — it **survives** moving to a custom PCB simply by updating those arguments.
+> - **BSP (`BSP_LED_Toggle`):** Wraps HAL in Discovery-specific code (`stm32f4_discovery.c`) to hide even port and pin behind `LED6`, tying it directly to the Discovery board wiring.
 
 ### Slide 10 · Tracing `BSP_LED_Toggle` with `Ctrl + H`
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p010.jpg]]
@@ -134,7 +148,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > The left Search box on slide 10 accidentally concatenates the argument (`BSP_LED_ToggleLED6`); the results pane on the right searches the correct symbol `'BSP_LED_Toggle'`.
 
 > [!question]- Check (slide 10): What does `Ctrl + H` open in STM32CubeIDE, and which HAL function does `BSP_LED_Toggle(LED6)` actually invoke inside `stm32f4_discovery.c`?
-> **`Ctrl + H`** opens **Workspace C/C++ Search**. Underneath, `BSP_LED_Toggle(LED6)` calls **`HAL_GPIO_TogglePin(GPIO_PORT[Led], GPIO_PIN[Led])`** (`GPIOD`, `GPIO_PIN_15`).
+> - **Shortcut:** **`Ctrl + H`** opens **Workspace C/C++ Search** (while `F3` / `Ctrl + Click` jumps straight to a symbol's definition).
+> - **Underlying HAL call:** `BSP_LED_Toggle(LED6)` looks up `GPIO_PORT[Led]`/`GPIO_PIN[Led]` and invokes **`HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_15)`**.
 
 ### Slide 11 · Autocomplete in STM32CubeIDE (`Ctrl + Space`)
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p011.jpg]]
@@ -147,7 +162,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > Slide 11's popup shows a zero-arg wrapper `BSP_LED_Toggle(void)` whereas slide 10's official Discovery BSP takes `Led_TypeDef Led`. Always trust your project's own header shown by `Ctrl + Space` / `F3`.
 
 > [!question]- Check (slide 11): Which CubeIDE shortcut lists available `BSP_LED_*` functions and their exact parameter signatures as you type?
-> **`Ctrl + Space`** (Content Assist / autocomplete).
+> - **Shortcut:** **`Ctrl + Space`** opens **Content Assist** (autocomplete), showing matching `BSP_*`, `HAL_*`, and CMSIS symbols with exact parameter lists.
+> - **Extra tip:** Pressing `Ctrl + Space` a second time cycles to **Template Proposals**, helping prevent typos like `BSSR` vs `BSRR`.
 
 ## 7. Lab walkthrough: 4-LED clockwise sequence with `HAL_GPIO_WritePin` and `HAL_Delay` (slides 12-13)
 
@@ -159,7 +175,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 - Watch the swapped numbering (`LD4` on `PD12`, `LD3` on `PD13`) when mapping CubeMX pins to board directions.
 
 > [!question]- Check (slide 12): Starting at `PD12` (Green), write the exact pin-and-color order for a **counter-clockwise** LED sweep.
-> `PD12` (`LD4`, Green) $\to$ `PD15` (`LD6`, Blue) $\to$ `PD14` (`LD5`, Red) $\to$ `PD13` (`LD3`, Orange).
+> - **Compass positions:** `PD12` (`LD4`, Green) = West, `PD13` (`LD3`, Orange) = North, `PD14` (`LD5`, Red) = East, `PD15` (`LD6`, Blue) = South.
+> - **Counter-clockwise order (W $\to$ S $\to$ E $\to$ N):** **`PD12` (`LD4`, Green) $\to$ `PD15` (`LD6`, Blue) $\to$ `PD14` (`LD5`, Red) $\to$ `PD13` (`LD3`, Orange)**.
 
 ### Slide 13 · 4-LED HAL loop: pin-mask OR and blocking `HAL_Delay()`
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p013.jpg]]
@@ -173,7 +190,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > 3. Comment typos: `Ied` instead of `LED` and `simultaneusy` instead of `simultaneously`.
 
 > [!question]- Check (slide 13): In slide 13's loop, (a) why does OR-ing `GPIO_PIN_12..15` clear all four LEDs on the same clock edge, and (b) if the button is tapped for 0.1 s at $t = 0$, how long before the LEDs turn off?
-> (a) The OR produces `0xF000`, written as `0xF0000000` in **one atomic `GPIOD->BSRR` store**. (b) **`7000 ms` (7 s)** because blocking `HAL_Delay()` calls prevent re-checking `GPIOA->IDR` until all four delays finish.
+> - **(a) Atomic multi-pin clear:** `GPIO_PIN_12 | GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15` produces the 16-bit mask `0xF000`, which `HAL_GPIO_WritePin(..., GPIO_PIN_RESET)` shifts left by 16 (`0xF0000000`) into **one single-cycle `GPIOD->BSRR` store**.
+> - **(b) Total blocking delay:** Once `if` enters, blocking `HAL_Delay()` calls stall the CPU for $1000 + 1500 + 2000 + 2500 = \mathbf{7000\ \text{ms}}$ (**7 s**) before `while (1)` can re-read `GPIOA->IDR` and enter `else`.
 
 ## Key formulas and terms
 | Pattern / Term | Meaning |
@@ -201,7 +219,8 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > ```
 
 > [!question]- 2. Main runs `GPIOD->ODR |= (1U << 12);` while a timer ISR runs `GPIOD->ODR &= ~(1U << 15);`, and `PD15` occasionally stays stuck HIGH. Explain the race and fix both lines.
-> If the ISR fires between main's `LDR` (which saw `PD15 = 1`) and `STR`, main writes back the stale `PD15 = 1`, erasing the ISR's clear. **Fix:** `GPIOD->BSRR = (1U << 12);` in main and `GPIOD->BSRR = (1U << 31);` (`15 + 16`) in the ISR.
+> - **RMW race trace:** Main executes `LDR` (reads `ODR` with `PD15 = 1`) $\to$ timer ISR preempts and clears `PD15 = 0` $\to$ main resumes `ORR`/`STR`, writing back its stale `PD15 = 1` and erasing the ISR's clear.
+> - **Atomic `BSRR` fix:** Replace main's write with `GPIOD->BSRR = (1U << 12);` (`BS12`) and the ISR's write with `GPIOD->BSRR = (1U << 31);` (`BR15 = 15 + 16 = 31`).
 
 > [!question]- 3. Write **one** C statement using `GPIOD->BSRR` to turn **Green (`PD12`)** and **Red (`PD14`)** ON while turning **Orange (`PD13`)** and **Blue (`PD15`)** OFF on the exact same clock cycle.
 > - **BSRR half-word rule:** lower 16 bits (`0..15`) hold SET bits **`BSn = n`**; upper 16 bits (`16..31`) hold RESET bits **`BRn = n + 16`** (`0` bits take no action).
@@ -213,10 +232,14 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > ```
 
 > [!question]- 4. Porting from `STM32F407G-DISC1` to a custom `STM32F407` PCB with LEDs on `PB0`/`PB1`: which call breaks (`BSP_LED_Toggle`, `HAL_GPIO_TogglePin`, or `GPIOB->BSRR`), which only needs new arguments, and which toggles fastest?
-> **Breaks:** `BSP_LED_Toggle(LED6)` (hardwired to Discovery `stm32f4_discovery.c`). **Needs new args:** `HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_0)`. **Fastest & atomic:** `GPIOB->BSRR = (1U << 0);`.
+> - **Breaks:** **`BSP_LED_Toggle(LED6)`** (hardwired to Discovery's `PD15` inside `stm32f4_discovery.c`).
+> - **Only needs new arguments:** **`HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_0)`** (portable across STM32 ports/pins).
+> - **Fastest & atomic:** **`GPIOB->BSRR = (1U << 0);`** (single-instruction atomic `STR`).
 
 > [!question]- 5. List **three** fixes to convert slide 13's `while (1)` loop into a clean, responsive, single-LED clockwise chase.
-> (1) Move `GPIOA->MODER &= ~(3U << 0);` out of `while (1)` into one-time init. (2) Reset the previous LED before setting the next so only one LED lights at a time. (3) Replace blocking `HAL_Delay()` with a non-blocking `HAL_GetTick()` state machine or `EXTI0` interrupt.
+> - **(1) Hoist one-time init:** Move `GPIOA->MODER &= ~(3U << 0);` out of `while (1)` into setup before the loop.
+> - **(2) Single-LED chase:** Reset the previous LED before setting the next (instead of letting all 4 pile ON).
+> - **(3) Non-blocking timing:** Replace blocking `HAL_Delay()` calls with a non-blocking `HAL_GetTick()` state machine or `EXTI0` interrupt so button changes respond immediately.
 
 ## Links
 - Course index: [[README|CMPE453 Home]]

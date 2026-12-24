@@ -16,6 +16,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > - ADC clock must stay in **50–200 kHz** (at 16 MHz only `/128` $\to 125\text{ kHz}$ fits). One conversion takes **13** ADC clocks ($104\ \mu\text{s}$; first conversion **25** clocks = $200\ \mu\text{s}$).
 > - **Read `ADCL` before `ADCH`** (`ADCL` locks both bytes; `ADCH` unlocks). In avr-gcc, reading `ADC` enforces this order.
 
+> [!tip] Paired Lab Connection
+> **Lab 4** puts this entire lecture into practice on the **Arduino Uno (`ATmega328P`)**: an analog **Grove Light Sensor** drives an ADC channel (e.g., `A0`/`PC0`), a **Grove Button** provides digital input control, and an **I2C Grove LCD** displays live light readings over `SDA`/`SCL` (`A4`/`PC4` and `A5`/`PC5` — keep the light sensor off `A4`/`A5` to avoid the TWI pin conflict noted on slide 7).
+
 ## 1. Why an ADC, and where it sits (slides 2–3)
 
 ### Slide 2 · Analog-to-digital signal chain
@@ -24,7 +27,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - Digital pins only detect high/low; an ADC answers "how many volts?" through three stages: **sensor** (physical quantity $\to$ voltage) $\to$ **signal conditioning** (amplify/divide/filter into $[0, V_{ref}]$) $\to$ **ADC** (voltage $\to$ binary code).
 
 > [!question]- Check (slide 2): A pressure sensor outputs $0\text{–}50\text{ mV}$ into a $0\text{–}5\text{ V}$ ADC. What gain must signal conditioning apply, and what is wasted if you omit it?
-> Gain $=5/0.05=\mathbf{100}$ (half pressure $25\text{ mV}\to 2.5\text{ V}$). Without conditioning, the sensor spans only $1\%$ of the ADC range, wasting ~99% of the codes.
+> - **Required amplifier gain:** $G = V_{\text{ADC,max}} / V_{\text{sensor,max}} = 5\text{ V} / 0.05\text{ V} = \mathbf{100}$ (check: half pressure $25\text{ mV}\times 100 = 2.5\text{ V}$, exact mid-scale).
+> - **Without signal conditioning:** $0.05\text{ V} / 5\text{ V} = 0.01 = \mathbf{1\%}$ of the ADC input span is used, wasting ~**99%** of the available digital codes and degrading resolution by $100\times$.
 
 ### Slide 3 · Sensor-to-display pipeline
 ![[cmpe453_lecture_7_lecture7_adc_p003.jpg]]
@@ -33,7 +37,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - On the Uno, both the **ADC** and **CPU** live inside the ATmega328P chip; only sensor, conditioning, and display are external.
 
 > [!question]- Check (slide 3): Which stage from slide 2 is missing in this diagram (and between which blocks), and which blocks shown here sit inside the ATmega328P?
-> **Signal conditioning** belongs between the sensor and ADC. Both **ADC** and **CPU** are on-chip inside the ATmega328P.
+> - **Missing stage:** **Signal conditioning** belongs on the analog voltage path between the **sensor** and the **ADC** (to scale/filter the sensor signal into $[0, V_{ref}]$).
+> - **On-chip blocks:** Both the **ADC** and the **CPU** live inside the `ATmega328P` chip; only the external sensor, conditioning circuit, and display sit off-chip.
 
 ## 2. Resolution, step size, conversion time and $V_{ref}$ (slides 4–5)
 
@@ -45,7 +50,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - Table 13-1 rounds 12-bit $5/4096=1.22\text{ mV}$ to `1.2`.
 
 > [!question]- Check (slide 4): For $V_{ref}=3.3\text{ V}$, compute the step size and maximum output code for (a) 10-bit and (b) 12-bit resolution.
-> (a) 10-bit: $3.3/1024=\mathbf{3.22\text{ mV}}$, max code **1023**. (b) 12-bit: $3.3/4096=\mathbf{0.81\text{ mV}}$, max code **4095** (2 extra bits cut the step by $4\times$).
+> - **(a) 10-bit ($2^{10} = 1024$ steps):** $\text{step size} = 3.3\text{ V} / 1024 = 0.003223\text{ V} = \mathbf{3.22\text{ mV}}$; max code $= 2^{10} - 1 = \mathbf{1023}$ (`0x3FF`).
+> - **(b) 12-bit ($2^{12} = 4096$ steps):** $\text{step size} = 3.3\text{ V} / 4096 = 0.000806\text{ V} = \mathbf{0.81\text{ mV}}$; max code $= 2^{12} - 1 = \mathbf{4095}$ (`0xFFF`).
+> - **Comparison:** Adding 2 resolution bits multiplies step count by $2^2 = 4$, cutting step size by **$4\times$**.
 
 ### Slide 5 · Conversion time, sampling and $V_{ref}$
 ![[cmpe453_lecture_7_lecture7_adc_p005.jpg]]
@@ -58,7 +65,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > - Table 13-2 truncates instead of rounding: `11.71` ($3/256=11.719\to 11.72$), `3.90` ($1/256=3.906\to 3.91$), `15.62` ($4/256=15.625$).
 
 > [!question]- Check (slide 5): (a) A 13-cycle ADC runs at $200\text{ kHz}$ vs $50\text{ kHz}$—find both conversion times. (b) A $0\text{–}1\text{ V}$ sensor feeds a 10-bit ADC: how many codes does it span with $V_{ref}=5\text{ V}$ vs $1.024\text{ V}$?
-> (a) At $200\text{ kHz}$ ($5\ \mu\text{s}$/clk): $13\cdot 5=\mathbf{65\ \mu\text{s}}$; at $50\text{ kHz}$ ($20\ \mu\text{s}$/clk): $13\cdot 20=\mathbf{260\ \mu\text{s}}$. (b) At $5\text{ V}$: $\lfloor 1/0.004883\rfloor=204$ (~**205** codes); at $1.024\text{ V}$: $1/0.001=$ **1000** codes ($5\times$ finer).
+> - **(a) Conversion times:** At $200\text{ kHz}$ ($T_{ADC} = 1 / 200\text{ kHz} = 5\ \mu\text{s}$), $13 \times 5\ \mu\text{s} = \mathbf{65\ \mu\text{s}}$; at $50\text{ kHz}$ ($T_{ADC} = 1 / 50\text{ kHz} = 20\ \mu\text{s}$), $13 \times 20\ \mu\text{s} = \mathbf{260\ \mu\text{s}}$.
+> - **(b) Code span for $0\text{–}1\text{ V}$:** With $V_{ref} = 5\text{ V}$ ($\text{step} = 4.883\text{ mV}$), max code $= \lfloor 1\cdot 1024 / 5 \rfloor = 204$ $\to$ **205 codes** (`0..204`).
+> - With $V_{ref} = 1.024\text{ V}$ ($\text{step} = 1.000\text{ mV}$), max code $= 1.000 / 0.001 = 1000$ $\to$ **1001 codes** (`0..1000`, $\approx 5\times$ finer resolution, at the cost of clipping inputs above $1.024\text{ V}$).
 
 ## 3. Digital output formula (slide 6)
 
@@ -85,7 +94,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > `PC4` (`A4`/`ADC4`) and `PC5` (`A5`/`ADC5`) double as I2C `SDA` and `SCL`. When TWI is active, only `ADC0`–`ADC3` remain free.
 
 > [!question]- Check (slide 7): A sensor on Uno `A4` shares the board with an I2C LM75. Give `A4`'s port pin, ADC channel, and DIP pin, explain the conflict, and state why `A0` and `A1` cannot be sampled at the exact same instant.
-> `A4` = **`PC4`** = **`ADC4`** = pin **27**. It conflicts with I2C `SDA`, so move the sensor to `A0`–`A3`. Only one ADC exists behind a single MUX, so channels must be converted one after another.
+> - **Pin identity:** Uno `A4` = port pin **`PC4`** = **`ADC4`** = 28-pin DIP pin **27**.
+> - **Bus conflict:** `PC4` doubles as hardware TWI/I2C **`SDA`** (`PC5`/`A5` is `SCL`), so the analog sensor must move to `A0`–`A3` whenever I2C is active.
+> - **Sequential sampling:** The ATmega328P contains only **one physical ADC** behind an input multiplexer (`MUX`), so `A0` and `A1` must be converted sequentially rather than simultaneously.
 
 ## 5. Successive approximation (slides 8–31)
 
@@ -96,7 +107,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - Requires $V_{in}$ to stay constant during conversion (handled by the sample-and-hold capacitor).
 
 > [!question]- Check (slide 8): How many comparisons does a 10-bit SAR ADC perform for $V_{in}=0.1\text{ V}$ vs $V_{in}=4.9\text{ V}$, and how does that compare to worst-case linear ramp counting?
-> SAR always takes **10** comparisons regardless of $V_{in}$; a linear counter takes up to $2^{10}=\mathbf{1024}$.
+> - **SAR comparison count:** Exactly **10 comparisons** for both $0.1\text{ V}$ and $4.9\text{ V}$—SAR resolves one bit per clock from MSB (`bit 9`) down to LSB (`bit 0`) and never terminates early.
+> - **Linear ramp worst case:** Stepping sequentially from `0` up to $2^{10}-1$ requires up to $2^{10} = \mathbf{1024}$ comparisons ($\approx 100\times$ slower than 10-bit SAR).
 
 ### Slide 9 · SAR architecture: DAC, comparator and control
 ![[cmpe453_lecture_7_lecture7_adc_p009.jpg]]
@@ -108,85 +120,104 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > Follow the **table**, not the literal 7-step text: Step 4 sets the next bit *before* Step 5 compares (which would wrongly test `1100` first instead of `1000`), and "Step 7: Go to Step 4" lacks a stop condition (loop ends when `Index < 0`). Also, real hardware keeps the bit on $V_{in}\ge V_{DAC}$, whereas the slides write $>$.
 
 > [!question]- Check (slide 9): A 4-bit SAR ADC has $\text{step}=0.5\text{ V}$. Find $V_{ref}$, $V_{DAC}$ for `1000`, and $V_{DAC}$ for `0110`.
-> $V_{ref}=16\cdot 0.5=\mathbf{8\text{ V}}$; `1000` (8) $\to \mathbf{4\text{ V}}$ (half-scale); `0110` (6) $\to \mathbf{3\text{ V}}$.
+> - **Full-scale reference:** $n = 4 \implies 2^4 = 16$ steps, so $V_{ref} = 2^4 \times \text{step} = 16 \times 0.5\text{ V} = \mathbf{8\text{ V}}$.
+> - **Trial `1000` (decimal 8):** $V_{DAC} = 8 \times 0.5\text{ V} = \mathbf{4\text{ V}}$ (exact half-scale $V_{ref}/2$).
+> - **Trial `0110` (decimal $4 + 2 = 6$):** $V_{DAC} = 6 \times 0.5\text{ V} = \mathbf{3\text{ V}}$.
 
 ### Slides 10–11 · SAR trace: setup ($V_{in}=11.2\text{ V}$, Index 3)
 ![[cmpe453_lecture_7_lecture7_adc_p010.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p011.jpg]]
 
-- Starts at MSB (`Index = 3`, `SAR = 1000`, $V_{DAC}=8\text{ V}$) so the first comparison halves the $0\text{–}16\text{ V}$ search space regardless of $V_{in}$.
+- Conversion begins with `Index = 3` (MSB, weight $2^3 = 8$) and `SAR = 1000`, driving the internal 4-bit DAC to the exact midpoint threshold $V_{DAC} = 8 \times 1\text{ V} = \mathbf{8\text{ V}}$ across the $0\text{–}16\text{ V}$ range.
+- Starting at half-scale (`1000`) guarantees the first comparator decision eliminates exactly half of the 16 candidate codes regardless of the unknown analog input $V_{in} = 11.2\text{ V}$.
 
 ### Slides 12–13 · SAR trace: bit 3 comparison ($11.2 > 8\text{ V}$)
 ![[cmpe453_lecture_7_lecture7_adc_p012.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p013.jpg]]
 
-- Comparator sees $V_{in}=11.2\text{ V} > V_{DAC}=8\text{ V}$, so bit 3 stays `1`.
+- The analog comparator evaluates $V_{in}$ against the trial DAC output: $V_{in} = 11.2\text{ V} > V_{DAC} = 8\text{ V}$, proving the true code lies in the upper half $[8\text{ V}, 16\text{ V})$ (`1000`–`1111`).
+- Because the threshold did not overshoot $V_{in}$, the SAR control logic keeps the tested MSB (`Index = 3`) latched at **`1`** rather than clearing it.
 
 ### Slides 14–15 · SAR trace: bit 3 locked and `x100` notation
 ![[cmpe453_lecture_7_lecture7_adc_p014.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p015.jpg]]
 
-- `x` marks the bit currently being decided (`x100`: bit 3 pending, bit 2 staged as `1`); locking bit 3 = `1` yields next trial `1100`.
+- In the slide table's `x100` shorthand, `x` denotes the bit currently under decision (`bit 3`) while the next lower bit (`Index - 1 = 2`, weight $2^2 = 4$) is staged to `1` for the upcoming cycle.
+- Locking `bit 3 = 1` resolves `x100` into **`1100`**, advancing the pointer to `Index = 2` so the next comparison bisects $[8\text{ V}, 16\text{ V})$ at $8 + 4 = 12\text{ V}$.
 
 > [!question]- Check (slides 10–15): Start a 4-bit SAR trace ($\text{step}=1\text{ V}$) for $V_{in}=6.7\text{ V}$. Give row 1's SAR, $V_{DAC}$, comparison result, bit 3 decision, and row 2's trial SAR.
-> Row 1: `SAR = 1000`, $V_{DAC}=8\text{ V}$. Since $6.7 < 8$, bit 3 is **cleared to 0**; staging bit 2 gives row 2 trial **`0100`** ($4\text{ V}$).
+> - **Row 1 setup (`Index = 3`):** `SAR = 1000` (decimal 8) $\implies V_{DAC} = 8 \times 1\text{ V} = \mathbf{8\text{ V}}$.
+> - **Bit 3 comparison & decision:** $V_{in} = 6.7\text{ V} < V_{DAC} = 8\text{ V}$, so bit 3 overshoots and is **cleared to `0`** (search narrows to $[0\text{ V}, 8\text{ V})$).
+> - **Row 2 trial (`Index = 2`):** Staging bit 2 (`weight = 4`) gives `SAR =` **`0100`**, with $V_{DAC} = 4 \times 1\text{ V} = \mathbf{4\text{ V}}$.
 
 ### Slides 16–17 · SAR trace: bit 2 trial (`1100` = 12 V)
 ![[cmpe453_lecture_7_lecture7_adc_p016.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p017.jpg]]
 
-- `Index = 2` tests `1100` ($8+4=12\text{ V}$).
+- Row 2 runs with `Index = 2` (testing bit 2, weight $2^2 = 4$) and `Index - 1 = 1` (next bit to stage), holding the candidate register value `SAR = 1100` (decimal $8 + 4 = 12$).
+- The DAC converts `1100` into the comparator threshold $V_{DAC} = 12 \times 1\text{ V} = \mathbf{12\text{ V}}$, splitting the active $[8\text{ V}, 16\text{ V})$ interval into $[8\text{ V}, 12\text{ V})$ and $[12\text{ V}, 16\text{ V})$.
 
 ### Slides 18–19 · SAR trace: bit 2 comparison ($11.2 < 12\text{ V}$)
 ![[cmpe453_lecture_7_lecture7_adc_p018.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p019.jpg]]
 
-- Since $11.2 < 12$, bit 2 overshoots and is cleared to `0` (`1x10` resolves to `1010`).
+- Comparing $V_{in} = 11.2\text{ V}$ against the trial threshold $V_{DAC} = 12\text{ V}$ gives $11.2 < 12$, meaning adding bit 2's $4\text{ V}$ weight overshoots the actual input voltage.
+- Control therefore **clears bit 2 to `0`** while bit 1 is staged (`1x10` resolves to **`1010`**), confining the remaining search to $[8\text{ V}, 12\text{ V})$.
 
 ### Slides 20–21 · SAR trace: bit 1 trial (`1010` = 10 V)
 ![[cmpe453_lecture_7_lecture7_adc_p020.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p021.jpg]]
 
-- `Index = 1`, `Index-1 = 0`: bit 2 was cleared, bit 1 is set $\to$ `1010` ($10\text{ V}$), never `1110`.
+- Row 3 advances to `Index = 1` (`Index - 1 = 0`) with `SAR = 1010` (decimal $8 + 2 = 10$), producing the DAC comparator threshold $V_{DAC} = 10 \times 1\text{ V} = \mathbf{10\text{ V}}$.
+- Notice bit 2 remains **`0`** from row 2's rejection (`1010`, never `1110`): SAR clears rejected bits permanently rather than shifting a single `1` rightward.
 
 > [!question]- Check (slides 16–21): Continue $V_{in}=6.7\text{ V}$ from row 2 (`0100`, $V_{DAC}=4\text{ V}$). Give the decision on bit 2 and row 3's SAR and $V_{DAC}$.
-> $6.7 > 4 \implies$ bit 2 **stays 1**. Setting bit 1 gives row 3 `SAR =` **`0110`**, $V_{DAC}=\mathbf{6\text{ V}}$.
+> - **Bit 2 comparison (`Index = 2`):** $V_{in} = 6.7\text{ V} > V_{DAC} = 4\text{ V} \implies$ bit 2 **stays `1`** (interval narrows to $[4\text{ V}, 8\text{ V})$).
+> - **Row 3 trial (`Index = 1`):** Setting bit 1 (`weight = 2`) yields `SAR = 0100 | 0010 =` **`0110`** (decimal $4 + 2 = 6$), so $V_{DAC} = 6 \times 1\text{ V} = \mathbf{6\text{ V}}$.
 
 ### Slides 22–23 · SAR trace: bit 1 comparison ($11.2 > 10\text{ V}$)
 ![[cmpe453_lecture_7_lecture7_adc_p022.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p023.jpg]]
 
-- $11.2 > 10\text{ V} \implies$ bit 1 stays `1`.
+- At `Index = 1`, the comparator tests $V_{in} = 11.2\text{ V}$ against $V_{DAC} = 10\text{ V}$ (`SAR = 1010`).
+- Because $11.2 > 10$, the $2\text{ V}$ weight of bit 1 fits below $V_{in}$, so the control logic keeps **bit 1 = `1`** and narrows the remaining voltage interval to $[10\text{ V}, 12\text{ V})$.
 
 ### Slides 24–25 · SAR trace: bit 1 locked, staging bit 0
 ![[cmpe453_lecture_7_lecture7_adc_p024.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p025.jpg]]
 
-- Bit 1 is locked at `1` and bit 0 is staged, preparing `1011`.
+- With bits 3, 2, and 1 now permanently locked to `101` ($8 + 0 + 2 = 10\text{ V}$), the control logic stages the final LSB (`Index - 1 = 0`, weight $2^0 = 1$).
+- Combining the locked upper bits `1010` with the staged LSB `0001` loads **`SAR = 1011`** ($11\text{ V}$) in preparation for the fourth and final comparison.
 
 ### Slides 26–27 · SAR trace: bit 0 trial (`1011` = 11 V, `Index-1 = -1`)
 ![[cmpe453_lecture_7_lecture7_adc_p026.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p027.jpg]]
 
-- `Index = 0`, `Index-1 = -1`: no lower bit exists to stage, marking the final comparison (`1011` = $11\text{ V}$).
+- Row 4 executes at `Index = 0` with `SAR = 1011` (decimal $8 + 2 + 1 = 11$), setting the final DAC threshold to $V_{DAC} = 11 \times 1\text{ V} = \mathbf{11\text{ V}}$ to bisect $[10\text{ V}, 12\text{ V})$.
+- Because `Index - 1 = -1`, no lower bit exists to stage after this step, signalling the control unit that this comparison terminates the 4-bit conversion loop.
 
 > [!question]- Check (slides 22–27): Continue $V_{in}=6.7\text{ V}$ for row 3 (`0110`, $6\text{ V}$). Decide bit 1 and give row 4's SAR, $V_{DAC}$, `Index`, and `Index-1`.
-> $6.7 > 6 \implies$ bit 1 **stays 1**. Row 4: `SAR =` **`0111`**, $V_{DAC}=\mathbf{7\text{ V}}$, `Index = 0`, `Index-1 = -1`.
+> - **Bit 1 comparison (`Index = 1`):** $V_{in} = 6.7\text{ V} > V_{DAC} = 6\text{ V} \implies$ bit 1 **stays `1`** (search narrows to $[6\text{ V}, 8\text{ V})$).
+> - **Row 4 setup:** Staging LSB bit 0 (`weight = 1`) yields `SAR =` **`0111`** (decimal 7), $V_{DAC} = \mathbf{7\text{ V}}$, with **`Index = 0`** and **`Index - 1 = -1`** (final comparison).
 
 ### Slides 28–29 · SAR trace: bit 0 comparison (`101x`, $11.2 > 11\text{ V}$)
 ![[cmpe453_lecture_7_lecture7_adc_p028.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p029.jpg]]
 
-- `101x` shows bits 3..1 fixed (`101`) and LSB pending; $11.2 > 11$ keeps bit 0 = `1`.
+- In `101x`, bits 3..1 are fixed at `101` ($10\text{ V}$) while `x` marks the last undecided LSB (`bit 0`, weight $1\text{ V}$) being evaluated against $V_{DAC} = 11\text{ V}$.
+- Since $V_{in} = 11.2\text{ V} > V_{DAC} = 11\text{ V}$, the comparator keeps **bit 0 = `1`**, resolving `101x` to **`1011`**.
 
 ### Slides 30–31 · SAR trace: final code `1011` (11 V)
 ![[cmpe453_lecture_7_lecture7_adc_p030.jpg]]
 ![[cmpe453_lecture_7_lecture7_adc_p031.jpg]]
 
-- Final code `1011` = $8+2+1=11\text{ V}$ (quantisation error $11.2-11=0.2\text{ V} < 1\text{ step}$).
+- After exactly $n = 4$ comparisons (`Index` reaches `-1`), the SAR outputs the final binary code **`1011`** $= 8 + 2 + 1 = \mathbf{11}$ (representing $11\text{ V}$), matching $\lfloor 11.2 / 1 \rfloor = 11$.
+- The residual difference $V_{in} - V_{DAC} = 11.2\text{ V} - 11\text{ V} = \mathbf{0.2\text{ V}}$ is the one-sided quantisation error, strictly below one step ($1\text{ V}$).
 
 > [!question]- Check (slides 28–31): Finish row 4 (`0111`, $7\text{ V}$) for $V_{in}=6.7\text{ V}$. Give the final binary code, decimal value, and quantisation error.
-> $6.7 < 7 \implies$ bit 0 is **cleared**. Final code **`0110`** = **6** ($6\text{ V}$), error $=6.7-6=\mathbf{0.7\text{ V}}$.
+> - **Bit 0 comparison (`Index = 0`):** $V_{in} = 6.7\text{ V} < V_{DAC} = 7\text{ V} \implies$ bit 0 overshoots and is **cleared to `0`**.
+> - **Final result:** Binary **`0110`** = decimal **`6`** ($6\text{ V}$), matching $\lfloor 6.7 / 1 \rfloor = 6$.
+> - **Quantisation error:** $e = V_{in} - V_{\text{reconstructed}} = 6.7\text{ V} - 6\text{ V} = \mathbf{0.7\text{ V}}$ ($< 1\text{ V}$ step size).
 
 ## 6. ATmega328P ADC architecture and formula (slides 32–33)
 
@@ -200,7 +231,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > Keep $V_{in}\in[\text{GND}, V_{ref}]$. Voltages above $V_{ref}$ saturate at `1023`; exceeding $V_{CC}$ or going below GND can damage the pin.
 
 > [!question]- Check (slide 32): In Figure 7-1, which register selects the input pin and reference, which block replaces "SAR + Control" from slide 9, and which two registers store the result?
-> **`ADMUX`** selects input and reference; **Conversion Logic** is SAR + Control; **`ADCH`** and **`ADCL`** hold the result.
+> - **MUX & reference control:** **`ADMUX`** selects both the analog input pin (`MUX3:0`) and the voltage reference (`REFS1:0`).
+> - **SAR + Control block:** **Conversion Logic** manages the successive-approximation register, DAC feedback, and comparator loop.
+> - **Result storage:** The 10-bit output is split across read-only **`ADCH`** (high byte) and **`ADCL`** (low byte).
 
 ### Slide 33 · 10-bit conversion formula and example
 ![[cmpe453_lecture_7_lecture7_adc_p033.jpg]]
@@ -333,7 +366,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > - `i <= ledValue` lights **1 to 8 LEDs** (never 0, even at `ADC = 0`). `PD0`/`PD1` also share USART `RXD`/`TXD`.
 
 > [!question]- Check (slide 41): (a) How many LEDs light for `ADC = 100` vs `1023`? (b) What breaks if the shift is changed to `adcValue >> 6`?
-> (a) `100 >> 7 = 0` $\to$ **1 LED**; `1023 >> 7 = 7` $\to$ **8 LEDs**. (b) `>> 6` yields `0..15`, so all 8 LEDs saturate at `ledValue = 7` ($\text{ADC}=448\approx 2.19\text{ V}$) and the upper half of the pot shows no change.
+> - **(a) Active LEDs (`for (i = 0; i <= ledValue; i++)`):** `100 >> 7 = 0` $\implies$ loop runs for `i = 0` (**1 LED**); `1023 >> 7 = 7` $\implies$ loop runs for `i = 0..7` (**8 LEDs**).
+> - **(b) Changing shift to `>> 6`:** `adcValue >> 6` spans `0..15` instead of `0..7`, so all 8 LEDs saturate as soon as `ledValue == 7` ($\text{ADC} = 7 \times 64 = \mathbf{448}$, $V_{in} \approx 2.19\text{ V}$).
+> - **Consequence:** Turning the potentiometer across the upper half ($2.19\text{–}5.0\text{ V}$) produces no visible change on the 8-LED bar.
 
 ## 12. Example 2: two-channel MUX light switch (slides 42–44)
 
@@ -344,7 +379,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - Because both channels share $V_{ref}$, comparing raw 10-bit codes equals comparing voltages.
 
 > [!question]- Check (slide 42): With $V_{ref}=5\text{ V}$ and pot at $2.0\text{ V}$, compute the two codes and LED state (`sensorValue < lightThreshold` $\to$ ON) when the LDR divider outputs (a) $1.5\text{ V}$ and (b) $2.4\text{ V}$.
-> Threshold $=\lfloor 2.0\cdot 1024/5\rfloor=\mathbf{409}$. (a) $1.5\text{ V}\to\mathbf{307}<409 \implies$ LEDs **ON** (`0xFF`). (b) $2.4\text{ V}\to\mathbf{491}\not<409 \implies$ LEDs **OFF** (`0x00`).
+> - **Potentiometer threshold:** $\text{lightThreshold} = \lfloor 2.0 \cdot 1024 / 5 \rfloor = \lfloor 409.6 \rfloor = \mathbf{409}$.
+> - **(a) LDR at $1.5\text{ V}$:** $\text{sensorValue} = \lfloor 1.5 \cdot 1024 / 5 \rfloor = \lfloor 307.2 \rfloor = \mathbf{307}$; since $307 < 409$ is true, LEDs turn **ON** (`PORTD = 0xFF`).
+> - **(b) LDR at $2.4\text{ V}$:** $\text{sensorValue} = \lfloor 2.4 \cdot 1024 / 5 \rfloor = \lfloor 491.52 \rfloor = \mathbf{491}$; since $491 < 409$ is false, LEDs turn **OFF** (`PORTD = 0x00`).
 
 ### Slide 43 · Two-channel polling loop
 ![[cmpe453_lecture_7_lecture7_adc_p043.jpg]]
@@ -353,7 +390,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - Sampling the potentiometer *inside* the loop ensures manual knob adjustments take effect immediately; comparing `sensor_value < Threshold` turns all Port D LEDs on in the dark and off in bright light ($2\times 104 = 208\ \mu\text{s}$ per pass at $125\text{ kHz}$).
 
 > [!question]- Check (slide 43): Why must the threshold be sampled inside `while (1)` rather than once in init, and how long do the two conversions take per loop iteration at $f_{ADC}=125\text{ kHz}$ (after the first conversion)?
-> Sampling inside the loop tracks live pot turns; reading once would freeze the threshold until reset. Two normal conversions take $2\times 13\times 8\ \mu\text{s}=\mathbf{208\ \mu\text{s}}$.
+> - **Live updates:** Sampling the potentiometer inside `while (1)` tracks manual knob adjustments immediately; reading it once during init would freeze `lightThreshold` until reset.
+> - **Conversion time:** At $f_{ADC} = 125\text{ kHz}$ ($T_{ADC} = 8\ \mu\text{s}$), one normal conversion takes $13 \times 8\ \mu\text{s} = 104\ \mu\text{s}$, so 2 sequential conversions take $2 \times 104\ \mu\text{s} = \mathbf{208\ \mu\text{s}}$.
 
 ### Slide 44 · Channel switching mask in `readADC()`
 ![[cmpe453_lecture_7_lecture7_adc_p044.jpg]]
@@ -366,7 +404,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > - Divider wiring (LDR to 5 V, fixed resistor to GND) makes brighter light give higher voltage $\to$ LEDs ON in dark, OFF in daylight; swapping them inverts logic. Without **hysteresis**, noise near threshold causes LED flicker.
 
 > [!question]- Check (slide 44): `ADMUX` is `0x43` (`AVCC`, `ADC3`). Trace `ADMUX = (0xf0 & ADMUX) | PC0;` step by step, and explain what goes wrong if you write `ADMUX |= PC0;` instead.
-> `0xf0 & 0x43 = 0x40`; `0x40 | 0 =` **`0x40`** (`AVCC`, `ADC0`). Using `ADMUX |= 0` leaves `ADMUX = 0x43`, so `MUX3:0` never clears and both calls read `ADC3`.
+> - **Step 1 (mask upper nibble):** `0xf0 & 0x43` = `0b1111_0000 & 0b0100_0011` = **`0b0100_0000` (`0x40`)**, preserving `REFS1:0` (`AVCC`) and `ADLAR` while clearing `MUX3:0`.
+> - **Step 2 (insert channel):** `0x40 | PC0` = `0x40 | 0x00` = **`0x40`** (`AVCC`, right-adjusted, **`ADC0`**).
+> - **Why `ADMUX |= PC0;` fails:** Bitwise OR with `0` cannot clear existing `1` bits, so `0x43 | 0x00 = 0x43` stays stuck on `ADC3` and reads the potentiometer twice.
 
 ## 13. Free-running mode and Example 3 (slides 45–49)
 
@@ -377,7 +417,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - In free-running mode, write `ADSC = 1` **once**; each completed conversion automatically starts the next.
 
 > [!question]- Check (slide 45): Which `ADTS2:0` bits select Timer/Counter0 Compare Match A as the ADC trigger, and which two control lines (`ADCSRB`, `ADCSRA`) enable it?
-> `ADTS2:0 = 011`: `ADCSRB |= (1 << ADTS1) | (1 << ADTS0);` and `ADCSRA |= (1 << ADATE);` (plus `ADEN` and prescaler; note `OCF0A` must be cleared after each trigger).
+> - **Trigger code:** `ADTS2:0 = 011` (`ADTS2 = 0`, `ADTS1 = 1`, `ADTS0 = 1`) selects Timer/Counter0 Compare Match A.
+> - **Enable lines:** `ADCSRB |= (1 << ADTS1) | (1 << ADTS0);` selects the source, and `ADCSRA |= (1 << ADATE);` enables hardware auto-triggering (alongside `ADEN` and the prescaler).
+> - **Hardware note:** Clear `OCF0A` (via `TIMER0_COMPA_vect` or `TIFR0 = (1 << OCF0A);`) after each match so the next Timer0 compare match can re-trigger the ADC.
 
 ### Slide 46 · Light-sensor serial plotter setup
 ![[cmpe453_lecture_7_lecture7_adc_p046.jpg]]
@@ -388,10 +430,13 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 ### Slide 47 · Free-running acquisition flow
 ![[cmpe453_lecture_7_lecture7_adc_p047.jpg]]
 
-- No `ADSC` start or polling wait inside `while (1)`: the ADC updates `ADCH:ADCL` continuously in the background while main sends one sample every `SAMPLE_DELAY` ($200\text{ ms}$ = 5 samples/s).
+- No `ADSC` start write or completion polling wait appears inside `while (1)`: once started in init, the ADC hardware continuously overwrites `ADCH:ADCL` in the background every 13 ADC clocks ($104\ \mu\text{s}$ at $125\text{ kHz}$).
+- The main loop simply grabs the latest `ADCH` byte and sends it over USART once every `SAMPLE_DELAY` ($200\text{ ms} \implies 5\text{ samples/s}$), discarding all intermediate conversions automatically.
 
 > [!question]- Check (slides 46–47): With $f_{ADC}=125\text{ kHz}$ and `SAMPLE_DELAY = 200 ms`, approximately how many free-running conversions complete between two USART transmissions, and which one is sent?
-> $0.2\text{ s} / 104\ \mu\text{s} \approx \mathbf{1923}$ conversions; only the **most recent** result is sent (older ones are overwritten).
+> - **Single conversion time:** $13 / 125\,000\text{ Hz} = 104\ \mu\text{s}$ ($0.104\text{ ms}$).
+> - **Conversions per $200\text{ ms}$:** $200\text{ ms} / 0.104\text{ ms} \approx \mathbf{1923}$ conversions complete in the background.
+> - **Which sample is transmitted:** Only the **most recent** result sitting in `ADCH`; there is no hardware FIFO, so the earlier ~1922 results are overwritten.
 
 ### Slide 48 · `initFreerunningADC()` and implicit `ADCSRB = 0`
 ![[cmpe453_lecture_7_lecture7_adc_p048.jpg]]
@@ -466,7 +511,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > - Pin: Uno **`A4`** (`PC4`), which conflicts with I2C **`SDA`** when TWI is active.
 
 > [!question]- 5. Why must `ADCL` be read before `ADCH`, and when is reading a single byte valid?
-> Reading `ADCL` locks the 16-bit pair until `ADCH` is read, preventing byte tearing across conversions. Only reading `ADCH` alone with `ADLAR = 1` (8-bit mode) is valid; reading only `ADCL` permanently locks updates.
+> - **Locking rule:** Reading `ADCL` locks both data bytes until `ADCH` is read, preventing a newly completed conversion from tearing the low and high bytes across two different samples.
+> - **Valid single-byte read:** Only reading **`ADCH` alone with `ADLAR = 1`** (8-bit mode, `D9:D2`) is valid; reading `ADCL` alone leaves the registers locked permanently so no fresh conversion can ever update them.
 
 > [!question]- 6. A $10\text{ mV/°C}$ sensor outputs $0.275\text{ V}$ at $27.5\text{ °C}$. Compare the ADC code, reconstructed temperature, and step in °C for $V_{ref}=1.1\text{ V}$ vs $5\text{ V}$.
 > - **$V_{ref} = 1.1\text{ V}$**: step $= 1.1/1024 = 1.074\text{ mV}$ ($\mathbf{0.11\text{ °C/step}}$); $\text{ADC} = \lfloor 0.275\cdot 1024/1.1 \rfloor = \mathbf{256}$; back: $256\cdot 1.074\text{ mV} = 0.275\text{ V} \to \mathbf{27.5\text{ °C}}$.

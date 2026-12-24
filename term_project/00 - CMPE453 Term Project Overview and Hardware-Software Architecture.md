@@ -39,14 +39,13 @@ Proje, klasik "her şeyi tek mikrodenetleyicide yap" yaklaşımı yerine işi **
 
 ### Uçtan Uca Veri Akışı (Adım Adım)
 
-```mermaid
-flowchart LR
-    T["BlueZ Lab Target<br/>(ble_lab_peripheral.py)<br/>hci0 + Web UI :8765"] <-->|"2.4 GHz BLE<br/>GAP Adv / GATT Read"| E["ESP32-WROOM-32D<br/>Core 0: NimBLE Scan<br/>Core 1: SHA-256 + Mode 2"]
-    E -->|"$TEL,AUDIT / DEV / GATT / STAT<br/>GPIO17 -> PA3 (115200 Bd 8N1)"| S["STM32F407VG Host<br/>USART2 ISR (prio 5) -> 4 KiB Ring<br/>CRC-8 Parser + A-F Grader"]
-    S -->|"$CMD,MODE,0|1|2<br/>PA2 -> GPIO16"| E
-    S -->|"I2C3 (PA8/PC9)<br/>400 kHz, 0x3C"| O["SSD1306 OLED<br/>128x64 (21x8)<br/>NEARBY / SUMMARY / SEC-CHK"]
-    S -.->|"SPI2 (PB12-15)<br/>10.5 MHz (Planned)"| SD["micro-SD FatFs<br/>ble_audit.csv"]
-```
+| Bağlantı / Aşama | Arayüz & Parametre | Akan Veri / Sorumluluk |
+|---|---|---|
+| **BlueZ Lab Target $\leftrightarrow$ ESP32-WROOM-32D** | 2.4 GHz BLE (`GAP Adv` / `GATT Read`, `ble_lab_peripheral.py` + Web UI `:8765`) | Core 0 pasif NimBLE tarama (`0 SCAN_REQ`); Core 1 60 s tuzlu SHA-256 hash (**B1**) ve fiziksel onaylı Mode 2 GATT okuma |
+| **ESP32 $\to$ STM32F407VG Host** | `UART2` (`GPIO17 -> PA3`, 115200 Bd 8N1, CRC-8/SMBUS) | `$TEL,AUDIT` / `DEV` / `GATT` / `STAT` çerçeveleri $\to$ `USART2` ISR (öncelik 5) $\to$ `4 KiB` lock-free ring buffer $\to$ A–F derecelendirici |
+| **STM32F407VG $\to$ ESP32** | `UART2` (`PA2 -> GPIO16`, 115200 Bd 8N1, CRC-8/SMBUS) | Fiziksel 2 sn `PA0` onayı (**B2**) sonrası `$CMD,MODE,0|1|2*XX` komutları |
+| **STM32F407VG $\to$ SSD1306 OLED** | `I2C3` (`PA8/PC9`, 400 kHz Fast Mode, `0x3C`) | `128×64` (`21×8` karakter) canlı `NEARBY` / `SUMMARY` / `SEC-CHK` ekranları (`~25 ms` flush) |
+| **STM32F407VG $\dashrightarrow$ micro-SD (Planlı)** | `SPI2` (`PB12–15`, 10.5 MHz Mode 0, FatFs) | `sd_logger.c` (`ble_audit.csv`, host-tested; PoC'da kablolanmadı) |
 
 > [!question]- Check 1.1: Çift-MCU (ESP32 + STM32F407) mimarisinin tek bir ESP32 kullanmaya kıyasla sağladığı iki temel mühendislik/güvenlik avantajı nedir?
 > 1. **Zamanlama ve görev izolasyonu:** OLED (`~25 ms` I2C flush) ve olası SD kart yazma gecikmeleri STM32 tarafında kalır; ESP32'deki BLE radyo/bağlantı durum makinesi bloklanmaz.
@@ -58,10 +57,10 @@ flowchart LR
 
 ![[paper_v13_tab1_pinmap.png]]
 
-![[docs_fig8_1_hardware_wiring.png]]
+![[paper_v13_fig1_architecture.png]]
 
-**Bu şemalarda ve tabloda ne denmek isteniyor?**
-Table I (makale) ile Figure 8.1 (`project_docs_latex`) birlikte okunduğunda **doğrulanmış aktif PoC kablolaması** ile **firmware'i hazır planlı genişletmeler (SPI2 SD + 18650 boost paketi)** net biçimde ayrılır. Her bir pin seçiminin arkasında somut bir donanım kısıtı (datasheet kuralı) vardır:
+**Bu şemada ve tabloda ne denmek isteniyor?**
+Table I ile Figure 1 (`ble_audit_kit_1.3.pdf`) birlikte okunduğunda **doğrulanmış aktif PoC kablolaması** (kesintisiz çizgiler) ile **firmware'i hazır planlı genişletmeler (SPI2 SD + 18650 boost paketi, kesikli çizgiler)** ve **B1/B2 salt-savunmacı güven sınırları** (sıfır MITM/röle/saldırı kodu) net biçimde ayrılır. Her bir pin seçiminin arkasında somut bir donanım kısıtı (datasheet kuralı) vardır:
 
 ### 2.1 Kesin Pin Haritası (`main.c` & `stm32f4xx_hal_msp.c`)
 

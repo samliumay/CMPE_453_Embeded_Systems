@@ -11,13 +11,13 @@ Each lecture has its own folder `lessons/lecture_NN/` with the lesson note and i
 - text marked "(beyond the slides)" is extra explanation that is not on the slides;
 - "Key formulas and terms" and a "Check yourself" set at the end.
 
-The quiz note next to it (`... - quiz`) has one multiple-choice question per check question: four options and a folded answer that explains the right option and each wrong one.
+The quiz note next to it (`... - quiz`) has one open-ended or fill-in-the-blank exam question per check question (matching Prof. Hakkı Gökhan İlk's official CMPE 453 final exam format), with a folded step-by-step derivation directly underneath.
 
 Open the folder as a vault in Obsidian to see the slide images and the folded answers. GitHub shows the text, but not the embedded images.
 
 ## Lessons
 
-| Lecture | Topic | Check questions | Multiple choice |
+| Lecture | Topic | Check questions | Exam quiz |
 |---|---|---|---|
 | L00 | [Course intro and lab kit](<lessons/lecture_00/CMPE453 L00 - Course intro and lab kit.md>) | 31 | [quiz](<lessons/lecture_00/CMPE453 L00 - Course intro and lab kit - quiz.md>) |
 | L02.1 | [AVR toolchain](<lessons/lecture_02/CMPE453 L02.1 - AVR toolchain.md>) | 19 | [quiz](<lessons/lecture_02/CMPE453 L02.1 - AVR toolchain - quiz.md>) |
@@ -50,7 +50,7 @@ Open the folder as a vault in Obsidian to see the slide images and the folded an
 
 ## Folders
 
-- `lessons/lecture_NN/`: the lesson note of a lecture and its multiple-choice quiz.
+- `lessons/lecture_NN/`: the lesson note of a lecture and its open-ended / fill-in-the-blank exam quiz.
 - `term_project/`: step-by-step BLE Security Audit Kit project & paper walkthrough notes.
 - `others/slides/`: the slide images the lesson notes embed.
 - `others/term_project/`: rendered paper pages, cropped figures/tables, wiring diagrams, and cheat sheet.

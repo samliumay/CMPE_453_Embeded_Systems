@@ -15,6 +15,9 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 > - Key board pins: Blue User button **`B1` = `PA0`**; four user LEDs on Port D: **`PD12` = `LD4` (green)**, **`PD13` = `LD3` (orange)**, **`PD14` = `LD5` (red)**, **`PD15` = `LD6` (blue)**.
 > - **STM32CubeMX** is the multi-family GUI configurator & C code generator (`.ioc`); **STM32CubeF4** is the STM32F4-specific firmware library (HAL/LL drivers, no GUI) linked into generated projects.
 
+> [!tip] Paired Lab Connection
+> This board and toolchain architecture underpins both ARM labs: **Lab 5** (**STM32F407 ARM GPIO LED Blinking**, `CMPE453_Lab05_GPIO_Section02.pdf`) configures `PA0` and Port D user LEDs `PD12`–`PD15` in `STM32CubeIDE` using `STM32CubeMX` + `STM32CubeF4`, and **Lab 6** (**PWM in STM32**, `CMPE453_Lab06_PWM_Section02.pdf`) extends those same `PD12`–`PD15` pins to hardware timer PWM (`TIM4`).
+
 ## 1. Introduction to ARM and silicon licensing (slides 2-3)
 
 ### Slide 2 · ARM 32-bit RISC dominance and domains
@@ -27,7 +30,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 > Slide 2 bullet 1 implies Cortex-M/R run digital mobile phones. In modern smartphones, **Cortex-A** runs the main OS (Android/iOS, matching slide 8), while **Cortex-R** handles the hard real-time cellular baseband modem and **Cortex-M** runs low-power sensor hubs.
 
 > [!question]- Check (slide 2): State ARM's ISA width/style, its three core engineering advantages, and which Cortex profile runs a smartphone's main OS vs its cellular modem and sensor hub.
-> **32-bit RISC**; advantages: **high performance**, **low power**, **low system cost**. Smartphone roles: **Cortex-A** = main OS, **Cortex-R** = cellular modem, **Cortex-M** = sensor hub/power management.
+> - **ISA & advantages:** **32-bit RISC** architecture prized for **high performance**, **low power consumption**, and **low system cost**.
+> - **Smartphone Cortex roles:** **Cortex-A** runs the main OS (Android/iOS), **Cortex-R** runs the hard real-time cellular modem, and **Cortex-M** runs low-power sensor hubs and power management.
 
 ### Slide 3 · IP licensing model and the ESP32 contrast
 ![[cmpe453_lecture_11_lecture11_arm_p003.jpg]]
@@ -36,7 +40,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - **ESP32** is **not** ARM (uses Xtensa or RISC-V cores); its signature advantage is integrated **Wi-Fi and Bluetooth**.
 
 > [!question]- Check (slide 3): Why do STM32, NXP LPC, and Nordic nRF52 share the same ARM instruction set yet have different peripheral registers, and why is ESP32 listed separately?
-> ARM licenses the **CPU core** while each silicon vendor designs its own memory map and peripherals around it. **ESP32** does not use an ARM core (Xtensa/RISC-V) and stands out for **built-in Wi-Fi and Bluetooth**.
+> - **IP licensing model:** ARM licenses the **CPU core** IP without fabricating chips; each silicon vendor builds its own memory map, clock tree, and peripheral registers around that Cortex-M core.
+> - **Why ESP32 is separate:** **ESP32** does not use an ARM core (it uses Xtensa or RISC-V) and is chosen primarily for integrated **Wi-Fi and Bluetooth**.
 
 ## 2. STM32F407G-DISC1 board and STM32F407VGT6 package (slides 4-5)
 
@@ -47,7 +52,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - Part-number decode: `F4` = Cortex-M4 up to 168 MHz, `V` = **100 pins**, `G` = **1024 KB (1 MB) Flash**, `T` = **LQFP**, `6` = industrial temp ($-40\,^\circ\text{C}$ to $+85\,^\circ\text{C}$).
 
 > [!question]- Check (slide 4): Give our lab board's order code, common name, and exact MCU part number, plus what the `V` and `G` suffixes encode.
-> Board: **`STM32F407G-DISC1`** (**`STM32F4DISCOVERY`**); MCU: **`STM32F407VGT6`** (`V` = **100 pins**, `G` = **1 MB Flash**).
+> - **Board:** Order code **`STM32F407G-DISC1`**, common name **`STM32F4DISCOVERY`**.
+> - **MCU & suffix decode:** **`STM32F407VGT6`**, where **`V`** = **100 pins** (`LQFP100`) and **`G`** = **1024 KB (1 MB) Flash**.
 
 ### Slide 5 · `LQFP100` package and pin multiplexing
 ![[cmpe453_lecture_11_lecture11_arm_p005.jpg]]
@@ -56,7 +62,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - As the `PD12` CubeMX popup shows, each GPIO pin is heavily **multiplexed** across digital I/O, external interrupts (`EXTI12`), timers (`TIM4_CH1`), UART/FSMC, and analog roles.
 
 > [!question]- Check (slide 5): Expand `LQFP100`, give the pin count per side, and explain how a 100-pin MCU exposes dozens of timers, UARTs, SPI, I2C, and ADC channels.
-> **Low-Profile Quad Flat Package, 100 pins** (**25 pins/side** across 4 sides). Software **multiplexes** each GPIO pin among multiple alternate peripheral functions (e.g., `PD12` can be `GPIO_Output`, `GPIO_EXTI12`, `TIM4_CH1`, `USART3_RTS`, etc.).
+> - **Package decode:** **`LQFP100`** = **Low-Profile Quad Flat Package, 100 pins** — 4 perimeter sides with $100 / 4 = \mathbf{25\text{ pins/side}}$.
+> - **Pin multiplexing:** Software maps each physical GPIO pin among multiple alternate peripheral functions (e.g., `PD12` can be `GPIO_Output`, `GPIO_EXTI12`, `TIM4_CH1`, or `USART3_RTS`).
 
 ## 3. Project files (`.ioc`, `.ld`), memory map, and CCM RAM (slide 6)
 
@@ -70,7 +77,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - **Bus-matrix rule:** Because `CCMRAM` is **not** connected to the DMA bus matrix, **DMA cannot access CCM RAM** — put ADC/UART/SPI DMA buffers in main `RAM` and save `CCMRAM` for CPU-only stacks or DSP scratchpads.
 
 > [!question]- Check (slide 6): A student places an ADC DMA capture buffer in `CCMRAM` (`0x10000000`) and wonders why transfers fail. Explain the hardware reason and state the exact fix.
-> **CCM RAM is wired only to the CPU core**, not to the AHB bus matrix used by DMA controllers, so **DMA cannot read or write `CCMRAM`**. Fix: move the DMA buffer to main **`RAM`** (`0x20000000`, 128 KB).
+> - **Hardware bus-matrix reason:** **`CCMRAM`** (64 KB Core Coupled Memory) is wired directly to the Cortex-M4 CPU core and is **not** connected to the AHB DMA bus matrix, so DMA controllers cannot read or write it.
+> - **Fix:** Relocate the ADC DMA buffer into main **`RAM`** (`0x20000000`, 128 KB), which is shared by both CPU and DMA.
 
 ## 4. Board pinout: User button, LEDs, and onboard peripherals (slide 7)
 
@@ -84,7 +92,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 > Notice the numbering swap on `PD12`/`PD13`: **`PD12` is `LD4` (Green)** while **`PD13` is `LD3` (Orange)** — LED labels (`LD4, LD3, LD5, LD6`) are **not** sequential along `PD12..PD15`.
 
 > [!question]- Check (slide 7): Fill in the exact MCU pin, LED label, and color for the blue User button and all four Port D user LEDs on `STM32F407G-DISC1`.
-> Blue button `B1` = **`PA0`**. User LEDs: `PD12` = **`LD4` (Green)**, `PD13` = **`LD3` (Orange)**, `PD14` = **`LD5` (Red)**, `PD15` = **`LD6` (Blue)**.
+> - **User button:** Blue button `B1` = **`PA0`** (`PA0-WKUP`).
+> - **Port D user LEDs:** `PD12` = **`LD4` (Green, W)**, `PD13` = **`LD3` (Orange, N)**, `PD14` = **`LD5` (Red, E)**, `PD15` = **`LD6` (Blue, S)** (note the non-monotonic swap on `LD4`/`LD3`).
 
 ## 5. ARM Cortex profiles (M, A, R) and Cortex-M sub-families (slide 8)
 
@@ -95,7 +104,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - **Cortex-M progression:** `M0` (smallest/lowest cost) $\to$ `M3` (general-purpose 32-bit) $\to$ **`M4`** (adds **DSP instructions** + optional **hardware FPU**). Our `STM32F407` is a **Cortex-M4F** (hardware single-precision `float`).
 
 > [!question]- Check (slide 8): Match a Linux infotainment screen, an automotive airbag controller, and a real-time floating-point audio equalizer to the best Cortex core (`A`, `R`, `M0`, `M3`, or `M4F`), and state what `M4` adds over `M3`.
-> Linux screen $\to$ **Cortex-A**; airbag controller $\to$ **Cortex-R**; audio equalizer $\to$ **Cortex-M4F**. Cortex-M4 adds **DSP instructions** and an **optional hardware FPU** (present on `STM32F407`) over Cortex-M3.
+> - **Core matching:** Linux infotainment screen $\to$ **Cortex-A** (MMU); automotive airbag controller $\to$ **Cortex-R** (hard real-time safety); floating-point audio equalizer $\to$ **Cortex-M4F**.
+> - **Cortex-M4 vs Cortex-M3:** Cortex-M4 adds **DSP instructions** and an **optional hardware FPU** (included on our `STM32F407`).
 
 ## 6. Hardware peripherals on the STM32F407G-DISC1 board (slide 9)
 
@@ -110,7 +120,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 > Slide 9 writes *"Allows a dual-role role swap"* (duplicate word `role`); it simply refers to swapping between USB Host (master) and USB Device (slave).
 
 > [!question]- Check (slide 9): (a) What capability does **USB OTG FS** add over a device-only USB MCU? (b) Distinguish the 4 user LEDs from the 4 status LEDs (`LD1`, `LD2`, `LD7`, `LD8`).
-> (a) **Dual-role** operation: acting as either **USB Host** or **USB Device**. (b) User LEDs = `LD3`–`LD6`; status LEDs: `LD1` = ST-LINK comm, `LD2` = 3.3 V power, `LD7` = OTG `VBUS`, `LD8` = OTG over-current.
+> - **(a) USB OTG FS:** Adds **dual-role** operation, allowing the board to act as either a **USB Host (master)** or a **USB Device (slave)**.
+> - **(b) 8 onboard LEDs:** User LEDs = **`LD3`–`LD6`** (`PD12`–`PD15`); status LEDs = **`LD1`** (ST-LINK USB comm), **`LD2`** (3.3 V power), **`LD7`** (OTG `VBUS`), and **`LD8`** (OTG over-current).
 
 ## 7. Connectors, ST-LINK/V2-A debugger, IDEs, and Cube software (slides 10-11)
 
@@ -121,7 +132,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - Supported IDEs: **IAR Embedded Workbench**, **Keil MDK-ARM**, and **STM32CubeIDE** (ST's free all-in-one IDE bundling CubeMX + GCC + GDB).
 
 > [!question]- Check (slide 10): List the three USB re-enumeration interfaces exposed by the on-board `ST-LINK/V2-A`, and name ST's free all-in-one IDE.
-> **Mass storage**, **Virtual COM port**, and **Debug port** (SWD). ST's free IDE is **STM32CubeIDE**.
+> - **Three ST-LINK/V2-A interfaces:** **(1) Mass storage** (drag-and-drop flashing), **(2) Virtual COM port** (serial terminal), and **(3) Debug port** (SWD hardware debugger).
+> - **ST's free IDE:** **`STM32CubeIDE`** (integrates CubeMX + GCC + GDB).
 
 ### Slide 11 · `STM32CubeMX` vs `STM32CubeF4`
 ![[cmpe453_lecture_11_lecture11_arm_p011.jpg]]
@@ -130,7 +142,8 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 - **`STM32CubeF4`** = **STM32F4-only** firmware **library/package** (no GUI, does not generate code) providing **HAL** (portable high-level C APIs like `HAL_GPIO_WritePin()`), **LL** (fast thin register wrappers), middleware, and examples.
 
 > [!question]- Check (slide 11): Contrast `STM32CubeMX` and `STM32CubeF4` by (a) tool vs library, (b) family scope, (c) GUI/code-gen, and (d) which one provides `HAL_GPIO_WritePin()`.
-> `STM32CubeMX` is a **multi-family GUI tool** that generates C init code; `STM32CubeF4` is an **STM32F4-specific firmware library** (no GUI, no code generation) that supplies `HAL_GPIO_WritePin()` and LL drivers.
+> - **`STM32CubeMX`:** A **multi-family GUI tool** that configures pins/clocks/peripherals visually and **generates C initialization code**.
+> - **`STM32CubeF4`:** An **STM32F4-specific firmware library** (no GUI, no code generation) that provides the **HAL/LL drivers** — including **`HAL_GPIO_WritePin()`** — linked into the project.
 
 ## Key formulas and terms
 | Term / Spec | Meaning |
@@ -152,13 +165,17 @@ slides: lectures/lecture_11/Lecture11_ARM.pdf
 > - **`CCMRAM`** (`0x10000000`, `64 KB`, `xrw`): fast CPU-only data (stacks/DSP); **never DMA buffers** (inaccessible to DMA).
 
 > [!question]- 2. A teammate configures `PD13` expecting the **green** LED and `PC0` expecting the **blue** user button on `STM32F407G-DISC1`. Identify both errors and give the correct pins.
-> `PD13` is **`LD3` (Orange)** — the **green** LED is **`LD4` on `PD12`**. `PC0` is the USB OTG power switch — the blue button `B1` is on **`PA0`**.
+> - **LED pin error:** `PD13` drives **`LD3` (Orange)**; the **green** LED is **`LD4` on `PD12`** (note the `LD4`/`LD3` numbering swap).
+> - **Button pin error:** `PC0` is the USB OTG power switch (`OTG_FS_PowerSwitchOn`); the blue user button `B1` is wired to **`PA0`**.
 
 > [!question]- 3. A classmate says they downloaded `STM32CubeF4` to open its GUI, click `PD12` as output, and generate C code. Correct their misconception.
-> **`STM32CubeF4` has no GUI and generates no code**; it is the F4 HAL/LL firmware library. Open **`STM32CubeMX`** (or **`STM32CubeIDE`**) to configure pins graphically and generate code backed by `STM32CubeF4`.
+> - **Misconception:** **`STM32CubeF4` has no GUI and generates no code** — it is the STM32F4-only HAL/LL firmware library package.
+> - **Correct workflow:** Open **`STM32CubeMX`** (or **`STM32CubeIDE`**) to configure `PD12` graphically and generate C init code backed by `STM32CubeF4`.
 
 > [!question]- 4. List four concrete hardware upgrades moving from the Arduino Uno (`ATmega328P`) to `STM32F407G-DISC1` (`STM32F407VGT6`).
-> (1) **32-bit Cortex-M4F** with DSP + hardware FPU (up to 168 MHz) vs 8-bit 16 MHz AVR; (2) **1 MB Flash / 192 KB RAM** vs 32 KB / 2 KB; (3) on-board **SWD hardware debugger (`ST-LINK/V2-A`)** vs UART-only bootloader; (4) built-in **USB OTG FS, MEMS accelerometer/mic, audio DAC**, and 100-pin `LQFP100` I/O.
+> - **(1) Core & math:** 32-bit **Cortex-M4F** with DSP instructions + hardware FPU (up to 168 MHz) vs 8-bit 16 MHz AVR.
+> - **(2) Memory:** **1 MB Flash / 192 KB RAM** ($128 + 64$ KB) vs 32 KB Flash / 2 KB SRAM ($32\times$ Flash, $96\times$ RAM).
+> - **(3) Debug & peripherals:** On-board **SWD debugger (`ST-LINK/V2-A`)** vs UART-only bootloader, plus built-in **USB OTG FS, MEMS accelerometer/mic, audio DAC**, and 100-pin `LQFP100` I/O.
 
 ## Links
 - Course index: [[README|CMPE453 Home]]

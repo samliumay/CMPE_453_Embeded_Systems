@@ -48,10 +48,10 @@ Covers **A. Lecture 0** (course organisation) and **B. Lecture 1** (embedded sys
 |---|---|---|
 | AVR architecture & C programming | W1–W2 | |
 | I/O port programming | W3–W4 | Lab 1 (LEDs), Lab 2 (traffic light + 7-seg) |
-| Serial: USART, SPI, I2C | W5–W6 | Lab 3 (UART on 7-seg) |
-| ADC | W7 | Midterm Thu 12 Nov (W1–W6 + labs) |
-| Interrupts, timers/counters, PWM | W8–W10 | Lab 4 |
-| ARM architecture & Cortex in C | W11–W13 | Lab 5 (GPIO), Lab 6 (PWM) |
+| Serial: USART, SPI, I2C | W5–W6 | Lab 3 (UART + 7-seg) |
+| ADC (paired with I2C LCD) | W7 | Midterm Thu 12 Nov (W1–W6 + labs); Lab 4 (Arduino Uno + Grove Light Sensor ADC + I2C Grove LCD + Grove Button) |
+| Interrupts, timers/counters, PWM | W8–W10 | |
+| ARM architecture & Cortex in C | W11–W13 | Lab 5 (STM32 ARM GPIO), Lab 6 (STM32 ARM PWM) |
 
 > [!question]- Check (deck A, slides 3–5): Split the 10 topics on slide 5 by processor family, state the common programming language, and identify the topic matching LO8.
 > **AVR (first 8):** AVR architecture, C programming, I/O ports, serial communication, ADC, interrupts, timers/counters, PWM. **ARM (last 2):** ARM architecture, coding ARM Cortex. Both use **embedded C**. LO8 ("Convert analogue signal to its digital counterparts / quantization, ADC") matches **ADC**.

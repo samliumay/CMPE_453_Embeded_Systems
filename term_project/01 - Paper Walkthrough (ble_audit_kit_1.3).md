@@ -12,10 +12,10 @@ related:
 # Visual Paper Walkthrough · `ble_audit_kit_1.3.pdf` (6 Pages)
 
 > [!summary] Bu Not Nasıl Okunur?
-> Bu not, CMPE 453 dönem projesinin 6 sayfalık IEEE iki-sütunlu teknik makalesini (**`ble_audit_kit_1.3.pdf`**) sayfa sayfa ve şekil/tablo kesitleriyle görsel olarak inceler. Makale metni tekrar yazılmaz; her sayfa fotoğrafının ve yakınlaştırılmış diyagram/tablonun altında **"Bu bölümde ne denmek isteniyor?"**, teknik gerekçeler, ders bağlantıları ve katlanabilir kontrol soruları (`> [!question]-`) yer alır.
+> Bu not, CMPE 453 dönem projesinin 6 sayfalık IEEE iki-sütunlu teknik makalesini (**`ble_audit_kit_1.3.pdf`**) sayfa sayfa ve şekil/tablo kesitleriyle görsel olarak inceler. Makale metni tekrar yazılmaz; her sayfa fotoğrafının ve yakınlaştırılmış diyagram/tablonun altında **"Bu bölümde ne denmek isteniyor?"**, teknik gerekçeler, ders bağlantıları ve adım adım çözümlü kontrol soruları yer alır.
 >
-> Sistem mimarisi ve kaynak kod detayları için → [[00 - CMPE453 Term Project Overview and Hardware-Software Architecture]]
-> 10 dakikalık sunum akışı ve jüri soruları için → [[02 - 10-Minute Presentation Script, Demo Flow and Defense Q&A]]
+> - Sistem mimarisi ve kaynak kod detayları için: [[00 - CMPE453 Term Project Overview and Hardware-Software Architecture]]
+> - 10 dakikalık sunum akışı ve jüri soruları için: [[02 - 10-Minute Presentation Script, Demo Flow and Defense Q&A]]
 
 ---
 
@@ -105,11 +105,15 @@ Page 3, projenin **elektriksel mühendislik ve kısıt (limitations)** gerçekç
 
 ![[paper_v13_p04.png]]
 
-### Yakın Bakış: Table III (UART Protocol), Table IV (Verdicts) & Fig. 2 (STM32 FSM)
+### Yakın Bakış: Table III (UART Protocol) ve Table IV (Verdicts)
 
 ![[paper_v13_tab3_uart_protocol.png]]
 
 ![[paper_v13_tab4_verdicts_rubric.png]]
+
+- **Table III**, STM32 ve ESP32 arasındaki 5 ASCII CSV çerçeve tipini (`$CMD,MODE`, `$TEL,AUDIT/DEV/GATT/STAT`) ve CRC-8/SMBUS korumasını özetler; **Table IV** ise Mode 2 GATT denetiminin tüm karar kodlarını tek bir konsolide en kötü durum (worst-case) A–F harf notuna nasıl eşlediğini gösterir.
+
+### Yakın Bakış: Figure 2 (STM32 Host FSM & Real-Time RX Pipeline)
 
 ![[paper_v13_fig2_stm32_fsm.png]]
 

@@ -7,7 +7,7 @@ questions: 12
 
 # CMPE453 L12 - ARM GPIO - quiz
 
-Lesson note: [[CMPE453 L12 - ARM GPIO]]. One question per check question of the lesson. Pick an option, then open the answer.
+Lesson note: [[CMPE453 L12 - ARM GPIO]]. One question per check question of the lesson. Official CMPE 453 final exam format (Prof. Hakkı Gökhan İlk): open-ended and fill-in-the-blank questions only (no multiple choice). Attempt each problem, then check the step-by-step solution directly underneath.
 
 ## 1. AVR vs STM32F4 GPIO: the three-step workflow and clock gating (slide 2)
 
@@ -15,18 +15,12 @@ Lesson note: [[CMPE453 L12 - ARM GPIO]]. One question per check question of the 
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p002.jpg]]
 
-Unlike the ATmega328P where you immediately write `DDRB` and `PORTB`, what extra architectural step must come **first** on STM32F4, and **why** does STM32 require it?
-
-- A) Unlocking Flash write protection, because GPIO pins are physically stored in Flash memory.
-- B) Enabling the GPIO port's clock (clock gating) for **power management**, followed by configuring the pin and then reading/writing it.
-- C) Calibrating the internal ADC, because digital outputs cannot drive 3.3 V without ADC calibration.
-- D) Enabling the hardware FPU, because GPIO registers use 32-bit floating-point values.
+Unlike the `ATmega328P` where writing `DDRB` and `PORTB` immediately drives pins, list the **three mandatory ordered steps** for `STM32F4` GPIO, explain **why** Step 1 exists, and state what happens at runtime if you skip Step 1.
 
 > [!success]- Answer
-> **B.** On STM32F4, peripheral clocks are disabled out of reset for **power management** (unclocked peripherals consume almost no dynamic power and ignore register writes). The mandatory three-step sequence is: **(1) Enable GPIO clock $\rightarrow$ (2) Configure GPIO pin $\rightarrow$ (3) Read / write GPIO**.
-> - A: GPIO registers are memory-mapped peripheral registers, not Flash memory, so Flash unlocking is unrelated.
-> - C: Digital GPIO outputs do not depend on the ADC peripheral.
-> - D: GPIO registers use integer bitfields, not floating-point numbers, so the FPU is not required.
+> - **Mandatory 3 steps:** **(1) Enable GPIO port clock** (`RCC->AHB1ENR`) $\to$ **(2) Configure pin mode** (`GPIOx->MODER`) $\to$ **(3) Read / write GPIO** (`IDR` / `ODR` / `BSRR`).
+> - **Why Step 1 exists:** Peripheral clocks reset **OFF** (clock gating saves dynamic power $P \propto C V^2 f$).
+> - **Skipping Step 1:** No fault or error is raised; unclocked GPIO registers silently **ignore all writes** to `MODER`/`ODR`/`BSRR`, leaving the LED permanently off.
 
 ## 2. Step 1: Enabling GPIO clocks via `RCC->AHB1ENR` and the AHB bus (slides 3-4)
 
@@ -34,35 +28,22 @@ Unlike the ATmega328P where you immediately write `DDRB` and `PORTB`, what extra
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p003.jpg]]
 
-Which C statement correctly enables the clocks for **both** `GPIOA` (User button) and `GPIOD` (User LEDs) without turning off any other AHB1 peripheral clocks?
-
-- A) `RCC->AHB1ENR = (1U << 0) | (1U << 3);`
-- B) `RCC->AHB1ENR |= (1U << 1) | (1U << 4);`
-- C) `RCC->AHB1ENR |= (1U << 0) | (1U << 3);`
-- D) `RCC->AHB1ENR &= ~((1U << 0) | (1U << 3));`
+Write **one** bare-metal C statement that safely enables the clocks for both `GPIOA` (User button) and `GPIOD` (User LEDs) in `RCC->AHB1ENR`, give the combined hex bitmask, and explain what breaks if you use `=` instead of `|=`.
 
 > [!success]- Answer
-> **C.** In `RCC->AHB1ENR`, bit `0` is `GPIOAEN` and bit `3` is `GPIODEN`. Using bitwise OR-assignment (`|=`) sets bits `0` and `3` to `1` while preserving all other enabled clocks on AHB1.
-> - A: Uses plain `=`, which clears every other bit in `AHB1ENR` to `0`, accidentally shutting off other AHB1 peripherals (such as `GPIOB`, `GPIOC`, `GPIOE`, or `DMA`).
-> - B: Sets bits `1` (`GPIOB`) and `4` (`GPIOE`) instead of `0` (`GPIOA`) and `3` (`GPIOD`).
-> - D: Uses `&= ~(...)`, which **disables** (clears) the `GPIOA` and `GPIOD` clocks instead of enabling them.
+> - **Bit mapping:** In `RCC->AHB1ENR`, `GPIOAEN` = bit **`0`** (`0x01`) and `GPIODEN` = bit **`3`** (`0x08`), combined mask = **`0x09`**.
+> - **Safe C statement:** `RCC->AHB1ENR |= (1U << 0) | (1U << 3);`
+> - **Why `=` breaks the system:** Direct assignment writes `0` to every other bit in `AHB1ENR`, disabling clocks to all previously enabled AHB1 peripherals (other GPIO ports, `DMA`, `CRC`).
 
 ### Q3 (slide 4)
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p004.jpg]]
 
-What does **AHB** stand for, what does `->` mean in `RCC->AHB1ENR`, and which peripherals belong to **AHB1** vs **AHB2**?
-
-- A) Analog Hardware Bus; `->` is a bit-shift operator; AHB1 holds USB OTG FS and camera interface while AHB2 holds GPIO and DMA.
-- B) Advanced High-Performance Bus; `->` accesses the `AHB1ENR` register through a pointer to a structure (`RCC`); AHB1 holds `GPIO, DMA, RCC, CRC` and AHB2 holds `USB OTG FS, camera interface`.
-- C) Auxiliary Host Bus; `->` sends data over UART; both AHB1 and AHB2 hold only timers and ADCs.
-- D) Advanced High-Performance Bus; `->` performs an atomic bit reset; AHB1 holds only `GPIOA` and AHB2 holds `GPIOD`.
+Fill in the blanks: **AHB** stands for `_____`; in `RCC->AHB1ENR`, the C operator `->` means `_____`; on `STM32F407`, the **AHB1** bus connects `_____`, whereas the **AHB2** bus connects `_____`.
 
 > [!success]- Answer
-> **B.** **AHB** stands for **Advanced High-Performance Bus**. In STM32 CMSIS headers, `RCC` is a pointer to the `RCC_TypeDef` structure mapped to RCC's base address, so `->` dereferences that struct pointer to reach `AHB1ENR`. On STM32F407, **AHB1** connects `GPIO, DMA, RCC, CRC`, and **AHB2** connects `USB OTG FS` and the `camera interface`.
-> - A: Wrong acronym, `->` is struct-pointer member access (not bit-shifting), and AHB1/AHB2 peripherals are swapped.
-> - C: Wrong acronym, `->` has nothing to do with UART, and timers/ADCs live on APB buses rather than exclusively AHB1/AHB2.
-> - D: `->` is standard C struct-pointer dereference (not an atomic reset), and **all** GPIO ports (`A`–`K`) sit on AHB1, not split across AHB1 and AHB2.
+> - **Acronym & operator:** **AHB** = **Advanced High-Performance Bus**; `->` dereferences the CMSIS struct pointer `RCC` (`RCC_TypeDef *` at `0x40023800`) to access its `AHB1ENR` register member.
+> - **Bus peripherals:** **AHB1** = **`GPIO`, `DMA`, `RCC`, `CRC`**; **AHB2** = **`USB OTG FS`, camera interface (`DCMI`)**.
 
 ## 3. Step 2: Configuring pin modes with `GPIOx->MODER` (slide 5)
 
@@ -70,35 +51,22 @@ What does **AHB** stand for, what does `->` mean in `RCC->AHB1ENR`, and which pe
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p005.jpg]]
 
-Each pin on an STM32F4 GPIO port owns a 2-bit field in `GPIOx->MODER` (`00` Input, `01` Output, `10` Alternate Function, `11` Analog). Which pair of statements correctly configures **`PD15`** (Blue LED) as a **General-Purpose Output**?
-
-- A) `GPIOD->MODER &= ~(3U << 15);` then `GPIOD->MODER |= (1U << 15);`
-- B) `GPIOD->MODER &= ~(3U << 30);` then `GPIOD->MODER |= (1U << 30);`
-- C) `GPIOD->MODER &= ~(3U << 30);` then `GPIOD->MODER |= (2U << 30);`
-- D) `GPIOD->MODER = (1U << 30);`
+Each STM32F4 GPIO pin uses a 2-bit field `[2n+1 : 2n]` in `GPIOx->MODER` (`00` Input, `01` Output, `10` Alternate Function, `11` Analog). Write the exact **two** bare-metal C lines (with unsigned shifts) to configure **`PD15`** (Blue LED) safely as a General-Purpose Output without disturbing `PD0`–`PD14`.
 
 > [!success]- Answer
-> **B.** Pin $n$ occupies bits `2n` and `2n + 1` in `MODER`. For `PD15` ($n = 15$), $2 \times 15 = 30$, so its 2-bit field is bits `31:30`. Clearing with `~(3U << 30)` zeroes bits `31:30`, and OR-ing `(1U << 30)` writes `01` (General-purpose output) while leaving pins `PD0..PD14` unchanged.
-> - A: Forgets to multiply the pin number by 2; bit 15 belongs to `PD7`, not `PD15`.
-> - C: Writes `2U` (`10` = **Alternate function**) instead of `1U` (`01` = General-purpose output).
-> - D: Plain `=` zeroes out bits `29:0`, resetting pins `PD0..PD14` back to input mode (`00`) instead of leaving them unchanged.
+> - **Bit positions for `PD15` ($n = 15$):** $2n = 30 \implies$ bits **`[31:30]`** (use `U` suffix so shifting into bit 31 avoids signed-shift undefined behavior).
+> - **Step 1 (clear both bits):** `GPIOD->MODER &= ~(3U << 30);` (`3U = 0b11`).
+> - **Step 2 (set Output `01`):** `GPIOD->MODER |= (1U << 30);` (preserves `PD0`–`PD14`, unlike plain `=`).
 
 ### Q5 (slide 5)
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p005.jpg]]
 
-Pin `PD12` was previously configured as **Alternate Function (`10`)**. A programmer tries to reconfigure `PD12` as **General-Purpose Output (`01`)** using only `GPIOD->MODER |= (1U << 24);` (skipping the clear step). What mode does `PD12` actually end up in?
-
-- A) `00` — Input mode.
-- B) `01` — General-purpose output mode (as intended).
-- C) `10` — Alternate function mode (unchanged).
-- D) `11` — Analog mode.
+Pin `PD12` is currently configured in **Alternate Function mode (`10`)**. A programmer attempts to switch `PD12` to General-Purpose Output (`01`) by executing only `GPIOD->MODER |= (1U << 24);` (omitting the clear step). Show the bitwise result on bits `[25:24]` and name the mode `PD12` actually enters.
 
 > [!success]- Answer
-> **D.** Bitwise OR leaves bit 25 equal to `1` while setting bit 24 to `1`: `10 | 01 = 11`, which puts `PD12` into **Analog mode** instead of General-Purpose Output! That is why multi-bit register fields must always be cleared first (`GPIOD->MODER &= ~(3U << 24);`) before OR-ing in the new mode.
-> - A: Bitwise OR can only turn `0` bits into `1`s; it can never clear `10` to `00`.
-> - B: Getting `01` requires bit 25 to be `0`, which cannot happen without first clearing the field.
-> - C: Bit 24 changes from `0` to `1`, so the field changes from `10` to `11`.
+> - **Bitwise operation on `MODER[25:24]`:** Existing `10` OR-ed with `01` gives `10 | 01 =` **`11`**.
+> - **Resulting mode:** `11` puts `PD12` into **Analog mode** instead of Output — always clear both bits (`GPIOD->MODER &= ~(3U << 24);`) before OR-ing the new mode.
 
 ## 4. Step 3: Output writes (`ODR` vs `BSRR`) and atomic bit control (slides 6-7)
 
@@ -106,35 +74,22 @@ Pin `PD12` was previously configured as **Alternate Function (`10`)**. A program
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p006.jpg]]
 
-Why is `GPIOD->BSRR = (1U << 12);` superior to `GPIOD->ODR |= (1U << 12);` for setting `PD12` in real-time embedded firmware?
-
-- A) `BSRR` performs a single **atomic** store (faster and immune to ISR read-modify-write races), whereas `ODR |=` performs a slower, **non-atomic** read-modify-write sequence.
-- B) `ODR` is read-only on STM32F4, so writing to `ODR` causes a HardFault.
-- C) `BSRR` automatically enables the `RCC->AHB1ENR` clock and sets `MODER` to output at the same time.
-- D) `ODR` only controls pins `0..7`, while `BSRR` controls pins `8..15`.
+Explain why `GPIOD->BSRR = (1U << 12);` is superior to `GPIOD->ODR |= (1U << 12);` in interrupt-driven firmware by tracing the exact CPU instruction sequence of both statements when an ISR modifies `PD14` concurrently.
 
 > [!success]- Answer
-> **A.** `GPIOD->ODR |= (1U << 12)` compiles to a 3-step read-modify-write (`LDR` $\rightarrow$ `ORR` $\rightarrow$ `STR`); an ISR modifying another pin on `GPIOD` between `LDR` and `STR` gets clobbered by the stale write-back. `GPIOD->BSRR = (1U << 12)` compiles to a single **atomic** `STR` instruction because `0` bits in `BSRR` have no effect.
-> - B: `ODR` is read/write (`rw`) and valid to write, just non-atomic when doing bit-level `|=`/`&=`.
-> - C: `BSRR` neither enables peripheral clocks nor changes `MODER`; Steps 1 and 2 are still required.
-> - D: Both `ODR` (bits `15:0`) and `BSRR` (set bits `15:0`, reset bits `31:16`) control all 16 pins (`0..15`) of a port.
+> - **`ODR |=` (3-instruction non-atomic RMW):** Compiles to `LDR` (reads `ODR` with old `PD14`) $\to$ `ORR` (sets bit 12) $\to$ `STR`. If an ISR modifies `PD14` between `LDR` and `STR`, main's `STR` writes back the stale `PD14`, **clobbering the ISR's change**.
+> - **`BSRR =` (1-instruction atomic store):** Compiles to a single **`STR`** where `0` bits take no action, eliminating the ISR race window completely while running faster.
 
 ### Q7 (slide 7)
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p007.jpg]]
 
-Using the RM0090 `GPIOx_BSRR` diagram on slide 7, what is the effect of executing `GPIOD->BSRR = (1U << 5) | (1U << 21);` (setting both `BS5` and `BR5` in the same write), and what happens if you write `GPIOD->BSRR = 0;`?
-
-- A) Both writes clear `PD5` to `0` because `BR5` has priority and `0` resets all pins.
-- B) `PD5` is **SET (`1`)** because **`BSx` has priority over `BRx`**; writing `GPIOD->BSRR = 0;` performs **no action** on any pin.
-- C) `PD5` toggles to the opposite of its previous value; writing `0` disables `GPIOD`.
-- D) The hardware triggers a bus fault because `BS5` and `BR5` cannot both be `1`.
+Using RM0090's `GPIOx_BSRR` layout (`bits 0..15` = `BSy` set, `bits 16..31` = `BRy` reset at `y + 16`), determine the exact effect on `GPIOD` of executing: (a) `GPIOD->BSRR = 0;` and (b) `GPIOD->BSRR = (1U << 5) | (1U << 21);`.
 
 > [!success]- Answer
-> **B.** In `GPIOx_BSRR`, bit `5` is `BS5` (set pin 5) and bit `21` ($5 + 16$) is `BR5` (reset pin 5). Slide 7's datasheet note explicitly states: *"If both `BSx` and `BRx` are set, **`BSx` has priority**,"* so `ODR5` becomes `1`. Furthermore, writing `0` to any `BSy` or `BRy` bit produces **no action** on `ODR`, so `GPIOD->BSRR = 0;` changes nothing.
-> - A: Reverses the priority rule (`BSx` wins, not `BRx`) and wrongly claims `0` resets pins (only writing `1` to `BRy` resets a pin).
-> - C: `BSRR` does not have a toggle-on-both-1s mode, and writing `0` leaves all pins and clocks untouched.
-> - D: Writing `1` to both bits is defined behavior (no bus fault): `BSx` simply takes priority.
+> - **(a) `GPIOD->BSRR = 0;`:** **No action on any pin** — writing `0` to `BSy`/`BRy` leaves `ODR` completely unchanged (resetting pins requires writing `1` to upper bits `16..31`).
+> - **(b) Bit decode:** Bit `5` = **`BS5`** (SET `PD5`); bit `21` ($5 + 16$) = **`BR5`** (RESET `PD5`).
+> - **Priority rule:** When both `BSx` and `BRx` are set in the same write, **`BSx` (SET) has priority**, so `PD5` is driven **HIGH (`1`)**.
 
 ## 5. Reading digital inputs with `IDR`: User button `PA0` and Green LED `PD12` (slide 8)
 
@@ -142,25 +97,21 @@ Using the RM0090 `GPIOx_BSRR` diagram on slide 7, what is the effect of executin
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p008.jpg]]
 
-Consider the slide 8 code for the STM32F407G-DISC1:
-```c
-if (GPIOA->IDR & (1 << 0))
-    GPIOD->BSRR = (1 << 12);
-else
-    GPIOD->BSRR = (1 << 28);
-```
-Which statement accurately explains how this code works?
+Examine this `STM32F407G-DISC1` snippet:
 
-- A) Pressing the blue User button pulls `PA0` LOW (`0`), so the `else` branch turns the Green LED (`PD12`) ON via bit `28`.
-- B) Pressing the blue User button drives `PA0` HIGH (`1`, active-high); `GPIOA->IDR` bit `0` becomes `1`, turning the Green LED (`PD12`) ON via `BS12` (`bit 12`), and releasing it turns `PD12` OFF via `BR12` (`bit 28 = 12 + 16`).
-- C) `GPIOA->IDR` is used to output 3.3 V to the button, and bit `28` controls the Blue LED on `PD15`.
-- D) The code only needs `GPIOD`'s clock enabled because `GPIOA->IDR` is read-only and works without a clock.
+```c
+if (GPIOA->IDR & (1U << 0))
+    GPIOD->BSRR = (1U << 12);
+else
+    GPIOD->BSRR = (1U << 28);
+```
+
+Explain: (a) why pressing the blue button makes `GPIOA->IDR & (1U << 0)` true, (b) why the `else` branch writes `1U << 28`, and (c) which two `RCC->AHB1ENR` bits must be enabled beforehand.
 
 > [!success]- Answer
-> **B.** On the STM32F407G-DISC1, the blue User button (`B1`) on `PA0` is wired **active-high** (external pull-down to GND, switches to `3.3 V` when pressed). When pressed, `GPIOA->IDR & (1 << 0)` is true, so `BS12` (`1 << 12`) sets `PD12` (Green LED `LD4`) HIGH. When released, `BR12` (`1 << 28`, where $28 = 12 + 16$) resets `PD12` LOW.
-> - A: The Discovery board's `PA0` button is active-high (not active-low), and bit `28` is a **reset** bit (LED OFF), not a set bit.
-> - C: `IDR` is the **Input** Data Register (read-only), and bit `28` resets pin `12` (`PD12`, Green), not `PD15` (which would use bit `15 + 16 = 31`).
-> - D: Every GPIO port — even when used strictly as an input — requires its clock enabled in `RCC->AHB1ENR` (`GPIOAEN` bit `0` AND `GPIODEN` bit `3`).
+> - **(a) Active-high button:** On `STM32F407G-DISC1`, blue button `B1` (`PA0`) has an external pull-down to GND and connects to `3.3 V` when pressed, so `IDR` bit `0` reads **`1`** while pressed (`BS12` turns Green LED `PD12` ON).
+> - **(b) Why bit `28`:** Reset bit `BRn` sits at `n + 16`, so for `PD12`, `BR12 = 12 + 16 =` **bit `28`**, atomically resetting `PD12` LOW (OFF).
+> - **(c) Required clocks:** Both **`GPIOAEN` (bit `0`)** for input `PA0` and **`GPIODEN` (bit `3`)** for output `PD12` (`RCC->AHB1ENR |= (1U << 0) | (1U << 3);`).
 
 ## 6. Hardware Abstraction Layer (HAL), Board Support Package (BSP), and CubeIDE navigation (slides 9-11)
 
@@ -168,36 +119,22 @@ Which statement accurately explains how this code works?
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p009.jpg]]
 
-How does calling **`BSP_LED_Toggle(LED6)`** differ from calling **`HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_15)`**?
-
-- A) `HAL_GPIO_TogglePin()` hides internal registers (`MODER`, `BSRR`, `ODR`) but still requires the **port and pin**; `BSP_LED_Toggle(LED6)` is a **Board Support Package** wrapper on top of HAL that hides even the port and pin number behind a board-specific LED name.
-- B) `BSP_LED_Toggle(LED6)` writes directly to AVR `PORTD`, whereas `HAL_GPIO_TogglePin()` only runs on Linux.
-- C) `HAL_GPIO_TogglePin()` does not require knowing the port or pin, while `BSP_LED_Toggle()` requires raw `MODER` and `BSRR` bitmasks.
-- D) `BSP_LED_Toggle(LED6)` works unmodified on any custom STM32 PCB regardless of which pins the LEDs are wired to.
+Compare **`HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_15)`** and **`BSP_LED_Toggle(LED6)`** in terms of (a) what hardware details each hides, and (b) which one survives porting the firmware to a custom `STM32F407` PCB with LEDs on `PB0`/`PB1`.
 
 > [!success]- Answer
-> **A.** **HAL** (Hardware Abstraction Layer) abstracts away chip registers (`MODER`, `BSRR`, `ODR`, `IDR`) while still taking `(port, pin)` arguments. **BSP** (Board Support Package) sits one layer above HAL for a specific evaluation board (`STM32F407G-DISC1`), mapping `LED6` internally to `(GPIOD, GPIO_PIN_15)` so you don't need to know the port or pin number.
-> - B: Both are STM32CubeF4 C functions running bare-metal on Cortex-M4 (neither targets AVR or Linux).
-> - C: Completely swaps the abstraction levels of HAL and BSP.
-> - D: Because BSP hardcodes the Discovery board's wiring (`LED6 -> PD15`), moving to a custom PCB with different LED pins breaks BSP unless you rewrite the board support file.
+> - **(a) Abstraction layers:** **HAL** hides raw registers (`MODER`, `BSRR`, `ODR`) but still requires `(port, pin)` arguments; **BSP** wraps HAL in board-specific code (`stm32f4_discovery.c`) to hide even the port and pin behind `LED6`.
+> - **(b) Custom PCB portability:** **`HAL_GPIO_TogglePin`** survives cleanly by changing arguments to `(GPIOB, GPIO_PIN_0)`; **`BSP_LED_Toggle(LED6)`** breaks because it hardcodes the Discovery board's `PD15` wiring.
 
 ### Q10 (slides 10-11)
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p010.jpg]]
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p011.jpg]]
 
-In STM32CubeIDE, which keyboard shortcuts let you (1) search the workspace to inspect what `BSP_LED_Toggle` calls under the hood and (2) pop up autocomplete suggestions after typing `BSP_LED_`, and what does `BSP_LED_Toggle` actually call inside `stm32f4_discovery.c`?
-
-- A) (1) `Ctrl + Z`, (2) `Ctrl + C`; calls `RCC->AHB1ENR` directly.
-- B) (1) `Ctrl + H` (Workspace Search), (2) `Ctrl + Space` (Content Assist); calls `HAL_GPIO_TogglePin(GPIO_PORT[Led], GPIO_PIN[Led])`.
-- C) (1) `Ctrl + Space`, (2) `Ctrl + H`; calls `PORTD ^= (1 << PD15)`.
-- D) (1) `Alt + F4`, (2) `Ctrl + H`; calls `HAL_Delay(1000)`.
+In `STM32CubeIDE`, fill in the blanks: shortcut `_____` opens Workspace C/C++ Search to locate `BSP_LED_Toggle` inside `stm32f4_discovery.c`, shortcut `_____` triggers Content Assist autocomplete after typing `BSP_LED_`, and `BSP_LED_Toggle(Led)` delegates underneath to the HAL call `_____`.
 
 > [!success]- Answer
-> **B.** Slide 10 shows **`Ctrl + H`** (C/C++ Workspace Search) locating `BSP_LED_Toggle()` at line 208 of `stm32f4_discovery.c`, whose body is `HAL_GPIO_TogglePin(GPIO_PORT[Led], GPIO_PIN[Led]);`. Slide 11 shows **`Ctrl + Space`** opening autocomplete suggestions after typing `BSP_LED_`.
-> - A: `Ctrl + Z` / `Ctrl + C` are undo/copy, and `BSP_LED_Toggle` delegates to `HAL_GPIO_TogglePin`, not `RCC->AHB1ENR`.
-> - C: Swaps the two shortcuts and attributes AVR's `PORTD` syntax to STM32's BSP file.
-> - D: `Alt + F4` closes the IDE, and `BSP_LED_Toggle` toggles the LED pin rather than calling `HAL_Delay`.
+> - **IDE shortcuts:** **`Ctrl + H`** opens **Workspace C/C++ Search**; **`Ctrl + Space`** opens **Content Assist** (autocomplete and parameter signatures).
+> - **Underlying HAL call:** Inside `stm32f4_discovery.c`, `BSP_LED_Toggle(Led)` calls **`HAL_GPIO_TogglePin(GPIO_PORT[Led], GPIO_PIN[Led])`** (for `LED6`: `GPIOD`, `GPIO_PIN_15`).
 
 ## 7. Lab walkthrough: 4-LED clockwise sequence with `HAL_GPIO_WritePin` and `HAL_Delay` (slides 12-13)
 
@@ -205,36 +142,20 @@ In STM32CubeIDE, which keyboard shortcuts let you (1) search the workspace to in
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p012.jpg]]
 
-Using the STM32F407G-DISC1 board layout on slide 12, which pin/color order sweeps **clockwise** around the four user LEDs starting from the Green LED (`PD12`, West)?
-
-- A) `PD12` (Green) $\rightarrow$ `PD15` (Blue) $\rightarrow$ `PD14` (Red) $\rightarrow$ `PD13` (Orange).
-- B) `PD12` (Green) $\rightarrow$ `PD13` (Orange) $\rightarrow$ `PD14` (Red) $\rightarrow$ `PD15` (Blue).
-- C) `PD12` (Orange) $\rightarrow$ `PD13` (Green) $\rightarrow$ `PD14` (Blue) $\rightarrow$ `PD15` (Red).
-- D) `PA0` (Green) $\rightarrow$ `PA1` (Orange) $\rightarrow$ `PA2` (Red) $\rightarrow$ `PA3` (Blue).
+Starting from the Green LED (`PD12`, West) on `STM32F407G-DISC1`, write the exact pin, `LD` label, and color order for (a) a **clockwise** sweep and (b) a **counter-clockwise** sweep around the four Port D user LEDs.
 
 > [!success]- Answer
-> **B.** Around the compass diamond on the Discovery board, `PD12` (`LD4` Green) sits West, `PD13` (`LD3` Orange) sits North, `PD14` (`LD5` Red) sits East, and `PD15` (`LD6` Blue) sits South. Stepping `PD12 -> PD13 -> PD14 -> PD15` moves West $\rightarrow$ North $\rightarrow$ East $\rightarrow$ South, which is **clockwise**.
-> - A: Sweeps West $\rightarrow$ South $\rightarrow$ East $\rightarrow$ North, which is **counter-clockwise**.
-> - C: Swaps the LED colors on `PD12`/`PD13` and `PD14`/`PD15`.
-> - D: The user LEDs are on Port **D** (`PD12`–`PD15`), not Port A (`PA0` is the blue User button).
+> - **Compass map:** `PD12` (`LD4`, Green, W), `PD13` (`LD3`, Orange, N), `PD14` (`LD5`, Red, E), `PD15` (`LD6`, Blue, S).
+> - **(a) Clockwise (W $\to$ N $\to$ E $\to$ S):** **`PD12` (`LD4`, Green) $\to$ `PD13` (`LD3`, Orange) $\to$ `PD14` (`LD5`, Red) $\to$ `PD15` (`LD6`, Blue)**.
+> - **(b) Counter-clockwise (W $\to$ S $\to$ E $\to$ N):** **`PD12` (`LD4`, Green) $\to$ `PD15` (`LD6`, Blue) $\to$ `PD14` (`LD5`, Red) $\to$ `PD13` (`LD3`, Orange)**.
 
 ### Q12 (slide 13)
 
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p013.jpg]]
 
-Look closely at the slide 13 `while (1)` loop:
-- Inside `if (GPIOA->IDR & (1 << 0))`, it sets `PD12`, delays `1000 ms`, sets `PD13`, delays `1500 ms`, sets `PD14`, delays `2000 ms`, sets `PD15`, delays `2500 ms`.
-- Inside `else`, it calls `HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12 | GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15, GPIO_PIN_RESET);` and `HAL_Delay(500);`.
-
-Which statement about this code is **completely accurate**?
-
-- A) Bitwise OR of `GPIO_PIN_12..15` turns all four LEDs off simultaneously in one write, and because **`HAL_Delay()` is blocking**, pressing the button briefly locks the CPU in the `if` branch for **7 seconds** (`7000 ms`) before checking `PA0` again.
-- B) `HAL_GPIO_WritePin()` only accepts a single pin at a time, so OR-ing four `GPIO_PIN_x` constants causes a compile error.
-- C) `HAL_Delay()` runs in the background without blocking, so releasing `PA0` after `200 ms` immediately jumps into the `else` branch and turns all LEDs off.
-- D) Putting `GPIOA->MODER &= ~(3 << 0);` inside `while (1)` is required on STM32F4 because `MODER` automatically resets to `11` after every `IDR` read.
+In slide 13's `while (1)` loop, the `if (GPIOA->IDR & (1 << 0))` branch turns on `PD12` (`1000 ms`), `PD13` (`1500 ms`), `PD14` (`2000 ms`), and `PD15` (`2500 ms`) with `HAL_Delay()`, while `else` calls `HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12 | GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15, GPIO_PIN_RESET);`. Explain: (a) why OR-ing all four pin masks clears the LEDs on the exact same clock edge, (b) how long the LEDs stay locked ON if the button is tapped for only $0.1\text{ s}$ at $t = 0$, and (c) one structural bug with `GPIOA->MODER &= ~(3 << 0);` inside `while (1)`.
 
 > [!success]- Answer
-> **A.** Because `GPIO_PIN_12` through `GPIO_PIN_15` are one-hot bitmasks (`0x1000`–`0x8000`), OR-ing them lets `HAL_GPIO_WritePin()` clear all four pins simultaneously via one `GPIOD->BSRR` write. Because **`HAL_Delay()` is a blocking delay**, once `if` is entered, the CPU busy-waits through $1000 + 1500 + 2000 + 2500 = 7000\ \text{ms}$ (7 s) before looping back to re-read `GPIOA->IDR`.
-> - B: `HAL_GPIO_WritePin()` explicitly supports bitwise-OR combinations of `GPIO_PIN_x` masks on the same port.
-> - C: `HAL_Delay()` is **blocking**, not background/non-blocking — releasing the button mid-sequence is ignored until all 7 seconds elapse.
-> - D: `GPIOx->MODER` retains its configured value until software changes it or the MCU resets; configuring `MODER` inside `while (1)` is redundant and belongs in one-time initialization before the loop.
+> - **(a) Simultaneous clear:** One-hot masks `GPIO_PIN_12..15` OR to `0xF000`, which `HAL_GPIO_WritePin(..., GPIO_PIN_RESET)` writes as `0xF0000000` in **one single-cycle atomic `GPIOD->BSRR` store**.
+> - **(b) Blocking delay lockup:** Because **`HAL_Delay()` is blocking**, the CPU stalls for $1000 + 1500 + 2000 + 2500 = \mathbf{7000\ \text{ms}}$ (**7 s**) before `while (1)` can re-read `PA0` and enter `else` (use `HAL_GetTick()` or `EXTI0` for responsiveness).
+> - **(c) Redundant `MODER` write:** `GPIOx->MODER` retains its setting across loop passes, so `GPIOA->MODER &= ~(3U << 0);` belongs in **one-time initialization before `while (1)`**, not inside the loop.
