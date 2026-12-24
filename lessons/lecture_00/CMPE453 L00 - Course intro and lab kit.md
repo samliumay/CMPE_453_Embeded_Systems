@@ -9,442 +9,332 @@ full_notes: lecture_notes/lecture_00/CMPE453_Lecture_00_Course_Intro.pdf
 ---
 # CMPE 453 · Lecture 0 · Course introduction and the lab kit
 
-> [!summary] In short
-> - An embedded system is a small computer inside a device that does one job: sensors → MCU → actuators.
-> - A microcontroller (MCU) has CPU, memory and I/O on one chip. A microprocessor (MPU) is the CPU only.
-> - Grade: $0.32\cdot\text{midterm}+0.50\cdot\text{final}+\text{lab points}$ (6 labs × 3, no make-up). Under 50 % attendance gives FX.
-> - AVR half: Arduino Uno (ATmega328P, 8-bit, 16 MHz). ARM half: STM32F407 Discovery (32-bit).
-> - The deck "Lecture 1" (part B below) gives the overview of embedded systems and of the AVR chip: memories, I/O, serial units, timers, ADC, interrupts.
+> [!tip] Final Exam Scope & Study Budget (Umay)
+> Prof. İlk (Dec 24): **No explicit final questions** from Weeks 1–4 (AVR Digital I/O) — only needed as helper steps inside L05–L12 questions. Keep all of W1–W4 to a **≤30–40 min quick prereq skim** during finals.
 
-This note covers two decks: **A. Lecture 0** (course organisation, sections 1 to 4) and **B. Lecture 1** (overview, microcontrollers and AVR, sections 5 to 9).
+> [!summary] In short
+> - Embedded system = dedicated computer inside a device: sensors $\to$ MCU $\to$ actuators.
+> - Microcontroller (MCU) puts CPU, memory, and I/O on one chip; microprocessor (MPU) is CPU only.
+> - Grade: $0.32\cdot\text{midterm}+0.50\cdot\text{final}+\text{labs}$ (6 labs $\times$ 3, no make-up); $<50\%$ attendance gives FX.
+> - AVR half: Arduino Uno (ATmega328P, 8-bit, 16 MHz). ARM half: STM32F407 Discovery (32-bit, up to 168 MHz).
+> - Part B ("Lecture 1" deck) surveys embedded systems, MPU vs. MCU, and AVR peripherals.
+
+Covers **A. Lecture 0** (course organisation) and **B. Lecture 1** (embedded systems and AVR overview).
 
 > [!warning] Lecture 1 is not in the easybook notes
-> Our full notes (PDF) cover only Lecture 0. They say `Lecture1.pdf` is a copy of `Lecture0.pdf`. That was true earlier. The file in the folder now (dated 8 Nov) is a real 23-page deck. Part B below is written from those slides only.
+> The full PDF notes cover Lecture 0 only and describe `Lecture1.pdf` as a duplicate. The current file (dated 8 Nov) is a distinct 23-page deck; Part B is written from those slides.
 
 ## A. Lecture 0
 
-## 1. People, outcomes and topics (L0 slides 2-6)
+## 1. People, outcomes and topics (L0 slides 2–6)
+
+### Slide 2 · Instructors and contact
 ![[cmpe453_lecture_00_lecture0_p002.jpg]]
+- Prof. H. Gökhan İlk teaches Sections 1–3; Asst. Prof. Mert Burkay Çöteli teaches Section 4; announcements are on LMS.
+
+### Slide 3 · Course description and learning outcomes
 ![[cmpe453_lecture_00_lecture0_p003.jpg]]
+- LO1–LO8 form the exam checklist: embedded components, processor types, embedded C, I/O ports, serial buses, interrupts, PWM, and ADC.
+
+### Slide 4 · Course objectives
 ![[cmpe453_lecture_00_lecture0_p004.jpg]]
+- Both processor families (AVR and ARM) are programmed in embedded C.
+
+### Slide 5 · Course topics and schedule
 ![[cmpe453_lecture_00_lecture0_p005.jpg]]
-![[cmpe453_lecture_00_lecture0_p006.jpg]]
-
-**Notes.** Prof. H. Gökhan İlk teaches Sections 1 to 3, Asst. Prof. Mert Burkay Çöteli teaches Section 4. Announcements come on LMS.
-
-The eight learning outcomes (LO1 to LO8) are the exam checklist: components of an embedded system, types of microprocessors, C on embedded systems, I/O ports and protocols, serial communication, interrupts, PWM, ADC.
-
-Topics by week (weeks come from the syllabus, not from the slide):
+- Weeks, labs, and midterm come from the syllabus (not on the slide):
 
 | Topic | Week | Lab / exam |
 |---|---|---|
-| AVR architecture | W1 | |
-| C programming | W2 | |
-| I/O port programming | W3-W4 | Lab 1 (LEDs), Lab 2 (traffic light + 7-segment) |
-| Serial: USART, SPI, I2C | W5-W6 | Lab 3 (UART data on a 7-segment) |
-| ADC | W7 | Midterm Thu 12 Nov (weeks 1 to 6 plus lab questions) |
-| Interrupts | W8 | |
-| Timers/counters | W9 | Lab 4 |
-| PWM | W10 | |
-| ARM architecture | W11 | |
-| ARM (Cortex) in embedded C | W12-W13 | Lab 5 (GPIO), Lab 6 (PWM) |
+| AVR architecture & C programming | W1–W2 | |
+| I/O port programming | W3–W4 | Lab 1 (LEDs), Lab 2 (traffic light + 7-seg) |
+| Serial: USART, SPI, I2C | W5–W6 | Lab 3 (UART on 7-seg) |
+| ADC | W7 | Midterm Thu 12 Nov (W1–W6 + labs) |
+| Interrupts, timers/counters, PWM | W8–W10 | Lab 4 |
+| ARM architecture & Cortex in C | W11–W13 | Lab 5 (GPIO), Lab 6 (PWM) |
 
-Expected background: computer organization (CMPE 361) and any programming language. The course uses C.
+> [!question]- Check (deck A, slides 3–5): Split the 10 topics on slide 5 by processor family, state the common programming language, and identify the topic matching LO8.
+> **AVR (first 8):** AVR architecture, C programming, I/O ports, serial communication, ADC, interrupts, timers/counters, PWM. **ARM (last 2):** ARM architecture, coding ARM Cortex. Both use **embedded C**. LO8 ("Convert analogue signal to its digital counterparts / quantization, ADC") matches **ADC**.
 
-> [!question]- Check (deck A, slides 3-5): The topic list on slide 5 covers two processor families. Which topics belong to which family, and which language is used for both? Which topic matches learning outcome 8?
-> AVR: the first eight topics (AVR architecture, C programming, I/O ports, serial communication, ADC, interrupts, timers/counters, PWM). ARM: the last two (ARM architecture, coding the ARM Cortex).
-> Both are programmed in embedded C (slide 4).
-> Learning outcome 8 on slide 3 is "Convert analogue signal to its digital counterparts / use of quantization, ADC". That is the topic Analog-to-Digital Conversion (ADC).
+### Slide 6 · Prerequisites
+![[cmpe453_lecture_00_lecture0_p006.jpg]]
+- Assumes computer organisation (CMPE 361) and familiarity with any programming language.
 
-## 2. Books, grading and attendance (L0 slides 7-9)
+## 2. Books, grading and attendance (L0 slides 7–9)
+
+### Slide 7 · Study material
 ![[cmpe453_lecture_00_lecture0_p007.jpg]]
-![[cmpe453_lecture_00_lecture0_p008.jpg]]
-![[cmpe453_lecture_00_lecture0_p009.jpg]]
-
-**Notes.** Textbook: Elliot Williams, *Make: AVR Programming* (2015). ARM board manual: ST user manual UM1472 (Discovery kit with STM32F407VG).
-
-Grade weights: midterm 32, final 50, labs 18 (6 labs × 3 points, **no make-up**).
-
-$$\text{total}=0.32\cdot\text{midterm}+0.50\cdot\text{final}+\text{lab points}$$
-
-Exam scores are out of 100, so they must be weighted first. Example: midterm 70, final 80, all labs: $0.32\times70+0.50\times80+18=22.4+40+18=80.4$.
-
-One missed lab costs 3 course points, which equals $3/0.5=6$ points on the final.
+- Primary text: Elliot Williams, *Make: AVR Programming* (2015); ARM manual: ST UM1472 (STM32F407VG Discovery).
 
 > [!warning] Watch out
-> - The slide says "LPC2148 Datasheet". That chip is not used. The ARM board is the STM32F407 Discovery (UM1472).
-> - Under 50 % attendance means FX for sure. 50 % or more does not mean you pass, it only removes this reason to fail. Exactly 50 % is not FX.
+> Slide 7 lists "LPC2148 Datasheet". That chip is **not** used—the course ARM board is the **STM32F407 Discovery (UM1472)**.
 
-> [!question]- Check (deck A, slides 8-9): A student has midterm 60, final 70 and did five of the six labs with full marks. Assume the course has 56 class hours in total (an example number, the slides give none) and the student attended 27. What is the weighted total, and what grade follows?
-> Labs: $5\times3=15$ points (the missed lab gives 0, no make-up).
-> Total: $0.32\times60+0.50\times70+15=19.2+35+15=69.2$.
-> Attendance: $27/56=0.482=48.2\,\%$. This is less than 50 %, so the grade is **FX** whatever the total is.
-> The student needed at least $0.5\times56=28$ hours.
+### Slide 8 · Assessment and grading
+![[cmpe453_lecture_00_lecture0_p008.jpg]]
+- Weights: midterm 32, final 50, labs 18 (6 labs $\times$ 3 pts, **no make-up**):
+$$\text{total}=0.32\cdot\text{midterm}+0.50\cdot\text{final}+\text{lab points}$$
+- One missed lab costs 3 course points, equivalent to $3/0.5=6$ points on the final.
 
-## 3. Labs and software (L0 slides 10-12)
+> [!question]- Check (deck A, slide 8): A student scores 60 on the midterm, 70 on the final, and completes 5 of 6 labs with full marks. Compute the weighted total.
+> Labs: $5\times 3=15$. Total: $0.32(60)+0.50(70)+15=19.2+35+15=$ **69.2**.
+
+### Slide 9 · Attendance policy
+![[cmpe453_lecture_00_lecture0_p009.jpg]]
+- Attendance is tracked across lectures and labs.
+
+> [!warning] Watch out
+> Below 50% attendance guarantees **FX** regardless of exam scores. Having $\ge 50\%$ (including exactly 50%) only removes FX—it does not guarantee a pass.
+
+> [!question]- Check (deck A, slide 9): Out of 56 total class hours, a student attends 27 and has a weighted total of 69.2. What grade results, and what is the minimum attendance needed?
+> $27/56=48.2\%<50\%\implies$ **FX** regardless of the 69.2 score. Minimum needed: $0.5\times 56=$ **28 hours**.
+
+## 3. Labs and software (L0 slides 10–12)
+
+### Slide 10 · Lab platforms
 ![[cmpe453_lecture_00_lecture0_p010.jpg]]
+- Labs 1–4 run on the Arduino Uno (AVR); Labs 5–6 move to the STM32 Discovery (ARM).
+
+### Slide 11 · Arduino IDE and Tinkercad
 ![[cmpe453_lecture_00_lecture0_p011.jpg]]
-![[cmpe453_lecture_00_lecture0_p012.jpg]]
-
-**Notes.** Slide 12 is the STM32CubeIDE welcome screen (start a new STM32 project, start from a CubeMX `.ioc` file, import a project, import an example).
-
-| Program | What it does | Used for |
+| Tool | Role | Used for |
 |---|---|---|
-| Arduino IDE | editor + compiler + uploader | Labs 1-4 (Uno) |
-| Tinkercad | simulates Arduino circuits in the browser | testing a circuit before building it |
-| STM32CubeIDE | ST's IDE for STM32 projects | Labs 5-6 (Discovery) |
-
-Tinkercad *simulates*, no board needed. The Arduino IDE *uploads* the program into the real chip's flash.
+| Tinkercad | Browser circuit simulator (no board needed) | Testing before wiring |
+| Arduino IDE | Editor + compiler + flash uploader | Labs 1–4 (Uno) |
+| STM32CubeIDE | ST IDE for STM32 projects | Labs 5–6 (Discovery) |
 
 > [!info] Own setup
-> Umay's setup is plain C with `avr-gcc`, `make` and `avrdude` for the Uno, and STM32CubeMX + CMake + OpenOCD for the Discovery. The machine code is the same. Lab sheets ask for the Arduino IDE, so know both.
+> Plain C with `avr-gcc`, `make`, `avrdude` (Uno) and STM32CubeMX + CMake + OpenOCD (Discovery) produces identical machine code; know the IDE too for lab sheets.
 
-> [!question]- Check (deck A, slides 10-11): You are at home without the kit and want to test a traffic-light circuit for the Uno. Which program from the slides do you use? Which program do you need later in the lab, and what does it do that the first one cannot? Which program belongs to the Discovery board?
-> At home: Tinkercad. It simulates the Arduino and the circuit in the browser, so no hardware is needed.
-> In the lab: the Arduino IDE. It compiles the program and uploads it over USB into the flash of the real ATmega328P. Tinkercad never touches a real chip.
-> The Discovery board (ARM) is programmed from STM32CubeIDE.
+> [!question]- Check (deck A, slides 10–11): Which tool tests a Uno circuit at home without hardware, which uploads code in the lab (and what does it do that the first cannot), and which programs the Discovery board?
+> Home: **Tinkercad** (simulates in browser, never touches real hardware). Lab: **Arduino IDE** (compiles and flashes the real ATmega328P over USB). Discovery: **STM32CubeIDE**.
+
+### Slide 12 · STM32CubeIDE welcome screen
+![[cmpe453_lecture_00_lecture0_p012.jpg]]
+- Entry points: new STM32 project, import from a CubeMX `.ioc` file, or import an existing project/example.
 
 ## 4. The parts box, AVR versus ARM (L0 slide 13)
+
+### Slide 13 · Lab kit components and MCU specs
 ![[cmpe453_lecture_00_lecture0_p013.jpg]]
-
-**Notes.** The kit: Arduino Uno, STM32 Discovery, USB cable type A-B, breadboard, LEDs (need a series resistor), push buttons (digital input), LDRs (resistance falls in bright light, read with the ADC), 7-segment display, touch sensor (outputs HIGH while touched).
-
-Board versus chip: the **Arduino Uno** is the board, the **ATmega328P** is the MCU chip on it. Registers, ports and memory sizes belong to the chip.
+- **Board vs. chip:** Arduino Uno is the board; **ATmega328P** is the MCU (registers and memory belong to the chip). Largest 8-bit value: $2^8-1=255$.
 
 | | AVR: ATmega328P (Uno) | ARM: STM32F407VG (Discovery) |
 |---|---|---|
-| Data width | 8-bit | 32-bit (Cortex-M4F) |
-| Clock on the board | 16 MHz | up to 168 MHz |
-| Flash (program) | 32 KB | 1 MB |
-| SRAM (data) | 2 KB | 192 KB |
-| EEPROM | 1 KB | none |
+| Width / clock | 8-bit / 16 MHz | 32-bit (Cortex-M4F) / up to 168 MHz |
+| Flash / SRAM / EEPROM | 32 KB / 2 KB / 1 KB | 1 MB / 192 KB / none |
 
-"8-bit" means one register holds 8 bits. The largest value is $0\text{b}11111111=2^8-1=255$.
+- **Memory retention:** Flash (program) and EEPROM (settings) survive power-off; SRAM (variables) does not.
+- **Kit wiring essentials:**
+  - **LED + resistor:** anode (+) longer leg $\to$ cathode (−) flat side; keep pin $\le 20\text{ mA}$ (40 mA max) via $R=(V_{cc}-V_f)/I$ ($V_f\approx 2\text{ V}\implies 330\ \Omega$ gives $9.1\text{ mA}$ at 5 V).
+  - **Breadboard:** 5-hole middle strips short together per row across the centre gap; outer rails carry 5 V/GND.
+  - **Button & touch:** wire button pin-to-GND with internal pull-up (open = 1, pressed = 0); touch `SIG` goes HIGH when touched.
+  - **LDR divider:** with LDR on 5 V side and $R_1$ to GND, $V_{\text{out}}=V_{cc}\cdot R_1/(R_{\text{LDR}}+R_1)$ (brighter $\implies$ lower $R_{\text{LDR}}\implies$ higher $V_{\text{out}}$).
+  - **7-segment:** give each segment (a–g) its own resistor so digits like 8 don't dim vs. 1.
 
-| Memory | Holds | Kept at power-off? |
-|---|---|---|
-| Flash | the program | yes |
-| SRAM | variables while running | no |
-| EEPROM | small settings | yes |
-
-> [!info] Kit electronics: LED, resistor, breadboard, button, LDR (beyond the slides)
-> Slide 13 shows only photos. This is what you need to wire the parts.
-> - **LED polarity.** An LED is a diode. Current flows only from the anode (+, the longer leg) to the cathode (−, the shorter leg, at the flat side of the case). Turned around, it stays dark.
-> - **Series resistor.** A lit LED keeps an almost fixed voltage $V_f$ across it, about 2 V for the red, yellow and green LEDs of this kind. It does not limit the current by itself. A resistor in series takes the rest of the voltage and sets the current (Ohm's law, $V=I\cdot R$):
-> $$R=\frac{V_{cc}-V_f}{I}$$
-> With $V_{cc}=5$ V, $V_f=2$ V and $I=10$ mA: $R=(5-2)/0.010=300\ \Omega$. The next common value is $330\ \Omega$. It gives $I=3/330=0.0091$ A $=9.1$ mA. Keep one ATmega328P pin at 20 mA or less (the absolute limit is 40 mA).
-> - **Breadboard.** In the middle area each short strip of 5 holes is one connected piece of metal. The gap in the centre separates the 5 holes on one side from the 5 holes on the other side. The long lines at the two edges are the power rails. They are connected along the board and are used for 5 V and GND. Two legs in the same 5-hole strip are joined together.
-> - **Push button.** Wire it between a pin and GND, and switch on the pull-up resistor of the pin. Not pressed: the pin reads 1. Pressed: the pin is connected to GND and reads 0. Without a pull-up an open pin "floats" and reads random values.
-> - **LDR.** The MCU measures a voltage, not a resistance. Put the LDR and a fixed resistor $R_1$ in series from 5 V to GND and read the point between them (a voltage divider). With the LDR on the 5 V side:
-> $$V_{out}=V_{cc}\cdot\frac{R_1}{R_{LDR}+R_1}$$
-> More light gives a smaller $R_{LDR}$ and so a higher $V_{out}$. With $R_1=R_{LDR}=10\ \text{k}\Omega$: $V_{out}=5\times10/20=2.5$ V.
-> - **7-segment display.** Seven LED bars named a to g, plus a dot. Each bar is an LED and needs its own series resistor. Digit 1 lights b and c. Digit 7 lights a, b and c. Digit 8 lights all seven.
-> - **Touch sensor module.** Three pins: SIG, VCC, GND (printed on the board in the photo). SIG is a digital output, HIGH while the pad is touched.
-> - **USB cable type A-B.** It powers the Uno with 5 V and carries the program upload and the serial data to the PC.
-
-> [!question]- Check (deck A, slide 13a): Which kit part do you take for each job, and is it an input or an output of the MCU? (1) measure how bright the room is, (2) show the digit 5, (3) detect a finger without a moving part, (4) build the circuit without soldering.
-> (1) LDR. Input, read as a voltage with the ADC.
-> (2) 7-segment display. Output, driven from output pins.
-> (3) Touch sensor. Input, a digital signal that is HIGH while touched.
-> (4) Breadboard. It is neither input nor output, it only holds and connects the parts.
-
-> [!question]- Check (deck A, slide 13b): A yellow LED has $V_f=2.1$ V. You want about 15 mA from a 5 V pin. Compute the resistor. You have 150, 220 and 330 Ω. Which one do you take, and what current flows then?
-> Formula: $R=(V_{cc}-V_f)/I$.
-> Voltage across the resistor: $5-2.1=2.9$ V.
-> $R=2.9/0.015=193.3\ \Omega$.
-> Take the next larger value, $220\ \Omega$: $I=2.9/220=0.0132$ A $=13.2$ mA. That is a little under 15 mA and safe.
-> $150\ \Omega$ would give $2.9/150=19.3$ mA, more than wanted and close to the 20 mA limit. $330\ \Omega$ gives $2.9/330=8.8$ mA, dimmer than needed.
-
-> [!question]- Check (deck A, slide 13c): Find the mistake. A student puts both legs of an LED into the same 5-hole strip of the breadboard. A 330 Ω resistor goes from the 5 V pin to that strip, and a wire goes from that strip to GND. The LED stays dark. Why, and what current flows?
-> The 5 holes of one strip are connected. So both LED legs are at the same voltage: the strip is a short circuit across the LED. The voltage across the LED is 0 V and no current goes through it.
-> The current goes from the pin through the resistor and the wire to GND: $I=5/330=0.0152$ A $=15.2$ mA.
-> Fix: put the two legs in two different strips (or across the centre gap), with the longer leg (anode) on the side of the resistor and 5 V.
-
-> [!question]- Check (deck A, slide 13d): An LDR is on the 5 V side of a voltage divider, with $R_1=10\ \text{k}\Omega$ to GND. In the dark the LDR has 40 kΩ, in bright light 2.5 kΩ. Compute $V_{out}$ for both cases.
-> Formula: $V_{out}=V_{cc}\cdot R_1/(R_{LDR}+R_1)$.
-> Dark: $V_{out}=5\times10/(40+10)=5\times0.2=1.0$ V.
-> Bright: $V_{out}=5\times10/(2.5+10)=5\times0.8=4.0$ V.
-> More light gives a higher voltage, because the LDR takes a smaller share of the 5 V.
-
-> [!question]- Check (deck A, slide 13e): Each segment of the 7-segment display has its own 330 Ω resistor and $V_f=2$ V at 5 V. How much current does the display take for the digit 7 and for the digit 8? Why is one shared resistor for all segments a bad idea?
-> One segment: $I=(5-2)/330=9.09$ mA.
-> Digit 7 lights a, b, c: $3\times9.09=27.3$ mA.
-> Digit 8 lights all seven: $7\times9.09=63.6$ mA.
-> With one shared resistor the total current is fixed and is split between the lit segments. Then the digit 8 (seven segments) is much dimmer than the digit 1 (two segments).
+> [!question]- Check (deck A, slide 13): (a) A yellow LED ($V_f=2.1\text{ V}$) runs from a 5 V pin at target $\le 15\text{ mA}$; pick from $150, 220, 330\ \Omega$ and find the actual current. (b) With an LDR on the 5 V side and $R_1=10\text{ k}\Omega$ to GND, compute $V_{\text{out}}$ in dark ($40\text{ k}\Omega$) vs. bright light ($2.5\text{ k}\Omega$).
+> (a) $R=(5-2.1)/0.015=193.3\ \Omega\implies$ pick **$220\ \Omega$**, giving $I=2.9/220=13.2\text{ mA}$ ($150\ \Omega$ gives $19.3\text{ mA}$, above target).
+> (b) Dark: $5\cdot 10/(40+10)=$ **1.0 V**. Bright: $5\cdot 10/(2.5+10)=$ **4.0 V**.
 
 ## B. Lecture 1: overview, microcontrollers and AVR
 
-## 5. What an embedded system is (L1 slides 2-6)
+## 5. What an embedded system is (L1 slides 2–6)
+
+### Slide 2 · Computing systems everywhere
 ![[cmpe453_lecture_00_lecture1_p002.jpg]]
+- Contrasts familiar general-purpose desktop PCs against the far more numerous invisible embedded computers.
+
+### Slide 3 · Embedded system definition and scale
 ![[cmpe453_lecture_00_lecture1_p003.jpg]]
+- Dedicated computer inside a product (**sensors $\to$ MCU $\to$ actuators**); billions/year vs. millions of desktops.
+
+> [!question]- Check (deck B, slide 3): Classify laptop, washing-machine controller, web server, and ABS unit as embedded or not, and explain the volume gap vs. desktops.
+> **Embedded:** washing-machine controller, ABS unit (dedicated, invisible). **Not:** laptop, web server (general-purpose). One home/car has dozens of cheap embedded controllers vs. a few desktops.
+
+### Slide 4 · Short list of embedded systems
 ![[cmpe453_lecture_00_lecture1_p004.jpg]]
+- Every device on the list follows the same sense–compute–actuate loop.
+
+> [!question]- Check (deck B, slide 4): Name one sensor and one actuator for (a) anti-lock brakes and (b) a temperature controller.
+> (a) Wheel-speed sensors $\to$ brake-pressure release valves. (b) Temperature sensor $\to$ heater/cooler relay.
+
+### Slide 5 · Dedicated PCs and hidden controllers
 ![[cmpe453_lecture_00_lecture1_p005.jpg]]
+- Function—not form factor—defines an embedded system: even a PC dedicated to an assembly line counts.
+
+> [!question]- Check (deck B, slide 5): Why does slide 5 classify a manufacturing-line PC as embedded when slide 3 says "other than a desktop computer"?
+> It runs dedicated software with line interfaces for one fixed task inside a larger system, never as a general-purpose desktop.
+
+### Slide 6 · Application domains and distribution
 ![[cmpe453_lecture_00_lecture1_p006.jpg]]
+- Spans consumer, transport, plant control, and networks across three scopes: local, locally distributed (LAN), and geographically distributed.
 
-**Notes.** An embedded system is a computing system built into an electronic device. The slides call it "nearly any computing system other than a desktop computer". Billions of units are made each year, against millions of desktop units, and each costs much less.
+> [!question]- Check (deck B, slide 6): Classify by distribution scope: (a) microwave oven, (b) aircraft flight controllers on an on-board LAN, (c) nationwide bank ATMs.
+> (a) **Local**; (b) **locally distributed**; (c) **geographically distributed**.
 
-Our notes' definition: a small computer built into a bigger device to do **one** job. It reads the world through **sensors** (inputs), decides in software, and acts through **actuators** (outputs).
+## 6. Parts and characteristics (L1 slides 7–11)
 
-Application domains on slide 6: consumer products, transportation, plant control, networks. A system can be local (an appliance), locally distributed (aircraft control over a LAN) or geographically distributed (the telephone network).
-
-> [!question]- Check (deck B, slides 2-3): Which of these are embedded systems by the definition on slide 3: a laptop, the controller of a washing machine, a web server, the anti-lock brake unit of a car? Why are embedded units produced in billions and desktops only in millions?
-> Embedded: the washing machine controller and the anti-lock brake unit. Each is a computer built into a device and the user does not see it as a computer.
-> Not embedded: the laptop and the server. They are general-purpose "desktop" type computers.
-> One household or one car holds perhaps hundreds of embedded computers but only a few desktops, and each embedded unit costs much less.
-
-> [!question]- Check (deck B, slide 4): Take "anti-lock brakes" and "temperature controllers" from the list. For each, name one thing the computer reads (sensor) and one thing it drives (actuator).
-> Anti-lock brakes: reads the wheel speed sensors, drives the valves that lower the brake pressure.
-> Temperature controller: reads a temperature sensor, drives a heater (or a cooler) through a relay.
-> Both follow the same pattern: sensor, decision in software, actuator.
-
-> [!question]- Check (deck B, slide 5): A normal PC controls a manufacturing assembly line. Slide 5 calls it an embedded system. Why, although slide 3 says "other than a desktop computer"?
-> What counts is the job, not the box. The PC runs dedicated software and has interfaces to the line, so it does one fixed task inside a bigger system.
-> Nobody uses it as a general-purpose computer. In the same way the small processor inside a keyboard is embedded: it only does keyboard control.
-
-> [!question]- Check (deck B, slide 6): Sort by the right column of slide 6: (a) a microwave oven, (b) the control computers of an aircraft linked by an on-board network, (c) the cash machines of a bank across a country.
-> (a) Local: one device at one place, like the appliance on the slide.
-> (b) Locally distributed: several computers in one vehicle, linked by a local network (LAN).
-> (c) Geographically distributed: many units far apart, linked over a wide network, like the telephone network.
-
-## 6. Parts and characteristics (L1 slides 7-11)
+### Slide 7 · Parts of an embedded system
 ![[cmpe453_lecture_00_lecture1_p007.jpg]]
+- Hardwired unit holds fixed hardware blocks (application-specific logic, timers, A/D & D/A) alongside CPU, memory, and user I/O.
+
+> [!question]- Check (deck B, slide 7): From the diagram, which blocks interface with the environment, which talks to the user, and what sits inside the hardwired unit?
+> Environment: **sensors** (in) and **actuators** (out). User: **I/O block**. Hardwired unit: application-specific logic, timers, and A/D + D/A converters.
+
+### Slide 8 · Sense–convert–decide–actuate and SoC
 ![[cmpe453_lecture_00_lecture1_p008.jpg]]
+- **System on a Chip (SoC)** integrates processor, memory, converters, and logic onto a single silicon die.
+
+> [!question]- Check (deck B, slide 8): Trace the four steps (sensor, conversion, decision, actuator) for the airbag accelerometer.
+> Accelerometer outputs analog deceleration voltage $\to$ ADC digitises it $\to$ software compares against crash threshold $\to$ fires airbag igniter if exceeded.
+
+### Slide 9 · Functions and design criteria
 ![[cmpe453_lecture_00_lecture1_p009.jpg]]
+- Separates physical **monitoring/control** from pure **information processing**; domain dictates top priority (e.g., safety over cost).
+
+> [!question]- Check (deck B, slide 9): Classify (a) car cruise control and (b) modem data compression by function type, and name the top criterion for a pacemaker.
+> (a) **Monitoring and control**; (b) **information processing**. Pacemaker top priority: **safety and reliability**.
+
+### Slide 10 · Common characteristics
 ![[cmpe453_lecture_00_lecture1_p010.jpg]]
+- **Single-functioned**, **tightly constrained** (cost/power/size), and **reactive & real-time** (meets deadlines, not necessarily high GHz).
+
+> [!question]- Check (deck B, slide 10): Correct the claim: "Real-time means the processor is very fast."
+> **Real-time** means guaranteeing results within a deadline when the environment changes. A slow 8-bit MCU that always meets its millisecond deadline is real-time; a fast PC with unpredictable pauses is not.
+
+### Slide 11 · Digital camera block diagram
 ![[cmpe453_lecture_00_lecture1_p011.jpg]]
+- Combines sensor (CCD), converters (A2D/D2A), dedicated DSP/codec blocks, and serial interface (UART).
 
-**Notes.** Parts: processor, memory, I/O, and a hardwired unit (application-specific logic, timers, A/D and D/A conversion). The user is on one side, the environment on the other.
+> [!question]- Check (deck B, slide 11): Name the two analog/digital converter blocks, the serial PC link block, and why the camera is only mildly real-time.
+> Converters: **A2D** and **D2A**. Serial link: **UART**. Only mildly real-time because it reacts to button presses and small delays saving a photo cause no failure.
 
-Three common characteristics (slide 10):
-- **Single-functioned**: runs one program, repeatedly.
-- **Tightly constrained**: low cost, low power, small, fast.
-- **Reactive and real-time**: reacts all the time to changes in its environment and must compute some results without delay.
+## 7. Small, medium and large scale (L1 slides 12–15)
 
-The digital camera (slide 11) is the example: always a camera, tightly constrained, reactive only to a small extent.
-
-> [!example] Sort the parts of a microwave oven
-> Ask of each part: does the program read it, or drive it? Inputs (sensors): keypad, door switch. Outputs (actuators): display, turntable motor, magnetron. The MCU reads the inputs on input pins, keeps the time with a timer, and switches the outputs.
-
-> [!question]- Check (deck B, slide 7): Read the figure. Through which block does the environment send information into the system, and through which block does the system act on the environment? Which three things are inside the "hardwired unit", and which block talks to the user?
-> In: the sensors (arrow from the left). Out: the actuators (arrow to the right).
-> Hardwired unit: application-specific logic, timers, A/D and D/A conversion. This is fixed hardware, not software.
-> The user is reached through the I/O block (top left). Memory and processor exchange data with each other and with the hardwired unit.
-
-> [!question]- Check (deck B, slide 8): Slide 8 names an accelerometer for airbag control. Follow the four steps of the slide for this system: sensor, data conversion, decision-making, actuator.
-> Sensor: the accelerometer measures how fast the car slows down. It gives an analog voltage.
-> Data conversion: an A/D converter turns this voltage into a number.
-> Decision-making: the program compares the number with a crash threshold.
-> Actuator: if it is above the threshold, the system fires the airbag igniter.
-> "System on a chip" means all these parts (processor, memory, converter, logic) are on one chip.
-
-> [!question]- Check (deck B, slide 9): Slide 9 has two kinds of functions. Which kind is (a) cruise control in a car, (b) the data compression in a modem? Which design criterion is most important for a heart pacemaker?
-> (a) Monitoring and control: it measures the speed and controls the engine.
-> (b) Information processing: it only transforms data.
-> Pacemaker: safety and reliability. A failure can kill, so these come before performance or usability.
-
-> [!question]- Check (deck B, slide 10): Find the mistake: "Real-time means that the processor is very fast."
-> Real-time means that certain results must be ready in time, without delay, when the environment changes. It is about meeting a time limit, not about raw speed.
-> A slow 8-bit MCU is real-time if it always answers within the limit (for example an airbag within a few milliseconds). A fast PC that sometimes pauses is not.
-
-> [!question]- Check (deck B, slide 11): Read the block diagram of the camera chip. Which two blocks convert between analog and digital? Which block would send pictures to a PC over a serial line? Why does the slide say "reactive and real-time only to a small extent"?
-> A2D (analog to digital) after the CCD sensor, and D2A (digital to analog) at the output.
-> The UART is the serial unit.
-> The camera reacts only when the user presses the button. Nothing breaks if saving a picture takes a little longer, so there are few hard time limits.
-
-## 7. Small, medium and large scale (L1 slides 12-15)
+### Slide 12 · Three complexity scales
 ![[cmpe453_lecture_00_lecture1_p012.jpg]]
+- Categorises embedded systems by hardware/firmware complexity and performance into small, medium, and large scale.
+
+### Slide 13 · Small-scale embedded systems
 ![[cmpe453_lecture_00_lecture1_p013.jpg]]
+- 8/16-bit MCU/MPU, low cost, optional OS—the Arduino Uno (8-bit ATmega328P) belongs here.
+
+### Slide 14 · Medium-scale embedded systems
 ![[cmpe453_lecture_00_lecture1_p014.jpg]]
+- 16/32-bit MCUs or DSPs running a GPOS (general-purpose OS) or RTOS (real-time OS).
+
+### Slide 15 · Large-scale embedded systems
 ![[cmpe453_lecture_00_lecture1_p015.jpg]]
+- 32/64-bit RISC, multicore, or reconfigurable SoCs with high-performance RTOS and complex firmware.
 
-**Notes.** The classification is by complexity and performance.
+> [!question]- Check (deck B, slides 12–15): Classify (a) an 8-bit TV remote with no OS, (b) a 32-bit MCU + DSP running an RTOS, (c) a 64-bit multicore reconfigurable SoC, and (d) the course's STM32F407.
+> (a) **Small**; (b) **Medium**; (c) **Large**; (d) **Medium** (single-core low-cost 32-bit MCU, bare-metal or small RTOS—width alone does not make it large scale).
 
-| Scale | Processor | Operating system |
-|---|---|---|
-| Small | 8 or 16 bit MPU/MCU, low performance, low cost | may or may not have one |
-| Medium | 16/32 bit MPU/MCU, DSPs, medium performance | GPOS or RTOS |
-| Large | 32 or 64 bit RISC, reconfigurable SoC, multicore | high performance RTOS |
+## 8. Microprocessor versus microcontroller (L1 slides 16–17)
 
-GPOS = general-purpose operating system, RTOS = real-time operating system. The Arduino Uno with its 8-bit ATmega328P is a small-scale system.
-
-> [!question]- Check (deck B, slides 12-15): Classify by the slides: (a) a TV remote with an 8-bit MCU and no operating system, (b) a device with a 32-bit MCU and a DSP that runs an RTOS, (c) a system with multicore 64-bit processors, programmable logic and a high performance RTOS. Where does the STM32F407 of this course fit?
-> (a) Small scale: 8 or 16 bit, low cost, an operating system is not needed.
-> (b) Medium scale: 16/32 bit processors and DSPs, with a GPOS or an RTOS.
-> (c) Large scale: 32 or 64 bit RISC or multicore processors with programmable logic, highly complex hardware and firmware.
-> The STM32F407 is a 32-bit MCU. "32 bit" is on slide 14 (16/32) and also on slide 15 (32 or 64), so the data width alone does not decide. It is one low-cost single-core MCU that runs without an operating system or with a small RTOS, not a multicore or reconfigurable system. So it is medium scale.
-
-## 8. Microprocessor versus microcontroller (L1 slides 16-17)
+### Slide 16 · MPU vs. MCU block diagrams
 ![[cmpe453_lecture_00_lecture1_p016.jpg]]
-![[cmpe453_lecture_00_lecture1_p017.jpg]]
-
-**Notes.**
-
-| | Microprocessor (MPU) | Microcontroller (MCU) |
-|---|---|---|
-| On the chip | CPU only | CPU, ROM (flash), RAM, I/O ports, timer, serial port |
-| RAM, ROM, I/O | external, amount chosen as needed | fixed amount on the chip |
-| Use | general-purpose computing | embedded systems that do a single task |
-| Examples | Pentium, PowerPC | TV remote control, printer |
-| Trade-off | flexible but bulkier | small, cheap, low power |
+- MPU connects CPU to 5 external chips over board buses; MCU integrates all 6 blocks inside one chip via internal buses.
 
 > [!warning] Watch out
-> "An MCU has memory on the chip" does not mean an MPU system has no memory. A laptop has lots of RAM, on other chips next to the MPU. The difference is where the memory is.
+> "MCU has on-chip memory" does **not** mean an MPU system lacks memory—an MPU puts RAM/ROM on separate external chips.
 
-> [!question]- Check (deck B, slide 16): Count in the two figures. How many separate chips does the microprocessor system need for CPU, RAM, ROM, I/O port, timer and serial port? How many does the microcontroller need? What connects the blocks in both figures?
-> Microprocessor system: 6 chips (the CPU plus five separate parts), wired together on a circuit board.
-> Microcontroller: 1 chip. The same six blocks are inside one package.
-> In both figures the blocks are connected by buses. In the MPU system the buses run on the board between chips, in the MCU they are inside the chip.
+> [!question]- Check (deck B, slide 16): How many chips do the MPU and MCU diagrams each use for CPU, RAM, ROM, I/O, timer, and serial port, and what links the blocks?
+> MPU: **6 separate chips** linked by board buses. MCU: **1 chip** linked by internal buses.
 
-> [!question]- Check (deck B, slide 17): A data logger is finished, and then the customer wants four times more RAM. With which kind of system can you do this without changing the processor chip, and what price do you pay for this property?
-> With a microprocessor system. RAM, ROM and I/O are external, so you choose the amount by the requirement and can swap or add a RAM chip.
-> The price: more chips and a bigger board. The slide calls this "bulkier". It also means more cost and more power.
-> A microcontroller has a fixed amount of RAM on the chip. For more RAM you must change to another MCU.
+### Slide 17 · MPU vs. MCU trade-offs
+![[cmpe453_lecture_00_lecture1_p017.jpg]]
+| | Microprocessor (MPU) | Microcontroller (MCU) |
+|---|---|---|
+| Memory & I/O | External, sized to need | Fixed on-chip |
+| Use / trade-off | General-purpose; flexible but bulkier | Single-task embedded; small, cheap, low power |
 
-## 9. About the AVR and the ATmega328P (L1 slides 18-23)
+> [!question]- Check (deck B, slide 17): A finished data logger suddenly needs $4\times$ more RAM. Which architecture allows this without swapping the processor chip, and at what cost?
+> **MPU** (external RAM chip can be upgraded). Cost: bulkier board, more chips, higher cost and power. An MCU's on-chip RAM is fixed.
+
+## 9. About the AVR and the ATmega328P (L1 slides 18–23)
+
+### Slide 18 · AVR CPU and fetch–decode–execute cycle
 ![[cmpe453_lecture_00_lecture1_p018.jpg]]
+- 8-bit RISC core (simple, fixed-step instructions).
+- Right diagram, bottom-up: **PC** points to next instruction $\to$ **fetch** from program memory $\to$ **decoder** picks opcode/registers $\to$ **ALU** computes $\to$ updates **registers & flags** (zero, carry for branches).
+
+> [!question]- Check (deck B, slide 18): Trace the five blocks in order for "add R2 to R1".
+> 1. **PC** supplies address $\to$ 2. **Memory/fetch** reads instruction $\to$ 3. **Decoder** selects ADD, R1, R2 $\to$ 4. **ALU** adds them $\to$ 5. **Registers & flags** store sum in R1 and update flags (e.g. carry).
+
+### Slide 19 · AVR memories and clock tree
 ![[cmpe453_lecture_00_lecture1_p019.jpg]]
+- **Memories:** Flash (compiled code, non-volatile), RAM (temporary variables, volatile), EEPROM (small persistent settings).
+- **Clock:** fresh AVR divides internal 8 MHz RC by 8 $\to$ 1 MHz; the **Uno uses an external 16 MHz crystal** (assumed by all later course timing).
+
+> [!question]- Check (deck B, slide 19): (a) Match compiled code, loop counter, and saved calibration value to Flash/RAM/EEPROM. (b) Compute clock period $T=1/f$ at 1 MHz and 16 MHz, plus ticks per 1 ms at 16 MHz.
+> (a) Code $\to$ **Flash** (kept); counter $\to$ **RAM** (lost); calibration $\to$ **EEPROM** (kept, writable).
+> (b) At 1 MHz: $1\ \mu\text{s}$. At 16 MHz: $62.5\text{ ns}$, giving $16\,000$ ticks per 1 ms.
+
+### Slide 20 · AVR I/O, serial units, and timers
 ![[cmpe453_lecture_00_lecture1_p020.jpg]]
+- **I/O levels:** slide rule-of-thumb is $V_{cc}/2$; datasheet guarantees logic 1 only $\ge 0.6\,V_{cc}$ (3.0 V) and logic 0 only $\le 0.3\,V_{cc}$ (1.5 V at 5 V).
+- **Serial (usable simultaneously):** USART (PC link), SPI (fast short-range), I2C (2 wires, 7-bit address $\to 2^7=128$ devices).
+- **Timers:** T/C0 (8-bit, 256 steps), T/C1 (16-bit, 65 536 steps), T/C2 (8-bit).
+
+> [!question]- Check (deck B, slide 20): At 16 MHz (1 tick/clock), how long until Timer 0 (8-bit) and Timer 1 (16-bit) overflow? Also pick USART, SPI, or I2C to connect five sensors with minimum wires.
+> Timer 0: $256/(16\times 10^6)=$ **16 µs**. Timer 1: $65\,536/(16\times 10^6)=$ **4.096 ms**. Minimum-wire multi-sensor bus: **I2C** (2 wires).
+
+### Slide 21 · AVR ADC and interrupts
 ![[cmpe453_lecture_00_lecture1_p021.jpg]]
+- **10-bit ADC (6 channels, PC0–PC5):** maps $0\text{–}V_{\text{ref}}$ (5 V on Uno) to $0\text{–}1023$ ($4.88\text{ mV/step}$):
+$$\text{code}=\left\lfloor\frac{V_{\text{in}}}{V_{\text{ref}}}\cdot 1024\right\rfloor$$
+- **Interrupts:** hardware triggers an ISR on events (timer match, ADC done, serial byte) so the main loop avoids polling.
+
+> [!question]- Check (deck B, slide 21): For a 10-bit ADC with $V_{\text{ref}}=5\text{ V}$, compute the step size and integer code for $V_{\text{in}}=3.3\text{ V}$. Which hardware units trigger "counter value reached" and "conversion finished"?
+> Step: $5/1024=4.88\text{ mV}$. Code: $\lfloor(3.3/5)\cdot 1024\rfloor=\lfloor 675.84\rfloor=$ **675**. Interrupt sources: **timer/counter** and **ADC**.
+
+### Slide 22 · ATmega328P block diagram and pinout
 ![[cmpe453_lecture_00_lecture1_p022.jpg]]
+- **23 I/O pins** = PORTD (8) + PORTB (8) + PORTC (7) = 28 package pins minus 5 power/ref pins (VCC, 2$\times$GND, AREF, AVCC).
+- On the Uno, PB6/PB7 (16 MHz crystal) and PC6 (RESET) are taken, leaving **20 usable I/O pins**.
+
+> [!question]- Check (deck B, slide 22): Does `uint16_t buf[1500];` fit in the ATmega328P's 2 KB SRAM? What is PB5's package pin and alternate function?
+> $1500\times 2=3000\text{ B}>2048\text{ B}\implies$ **does not fit** (theoretical max 1024 elements, less in practice with stack/globals). PB5 is **pin 19**, alternate function **SCK** (SPI clock).
+
+### Slide 23 · ATmega328P port banks and registers
 ![[cmpe453_lecture_00_lecture1_p023.jpg]]
+- One 8-bit register controls a whole bank (bit $n$ = pin $n$): read levels via `PINB`, drive outputs via `PORTB`.
 
-**Notes.** What the slides say about the AVR family:
-- **CPU**: 8-bit RISC (except AVR32). Groups: Mega, Tiny, Special purpose, Classic. The program counter (PC) says where the next instruction is. The CPU fetches it, decodes it, and the ALU works on the registers.
-- **Program memory**: flash, holds the compiled program. **RAM**: temporary data. **EEPROM**: small permanent data.
-- **Clocks**: a master clock, the CPU clock derived from it, peripheral clocks derived from the CPU clock.
-- **I/O**: almost every pin can be an input or an output. Output: logic 1 = supply voltage, logic 0 = ground. Input: logic 1 above about $V_{cc}/2$, logic 0 below.
-- **Serial**: USART (typically to the PC), SPI (very fast, short distance), I2C (many devices on two wires). All three can be used at the same time.
-- **Timers/counters**: T/C 0 is 8-bit, T/C 1 is 16-bit, T/C 2 is 8-bit. Used to count events, measure time, or make PWM.
-- **ADC**: 10-bit resolution, 6 channels. **Interrupts**: events that trigger a piece of code, the interrupt service routine.
-
-ATmega328P (slides 22-23): 32 K flash, 2 K SRAM, 1 K EEPROM. The pins are in banks of 8 (PORT B, PORT D, and PORT C with 7 pins). Most pins have two jobs, for example RXD/PD0 and TXD/PD1. Each bank is used through 8-bit registers:
-
-```c
-thePins = PINB;   // reading
-PORTB = 42;       // writing
-```
-
-> [!info] On the Uno
-> The slide says the CPU clock is 1 MHz by default (internal 8 MHz oscillator). The Uno board uses an external 16 MHz clock instead, and all later timing in this course assumes 16 MHz.
-
-> [!info] The fetch, decode, execute cycle of slide 18 (beyond the slides)
-> The right figure on slide 18 has no explanation. Read it from the bottom.
-> - The **PC** (program counter) holds the address of the next instruction in program memory.
-> - **Fetch**: the CPU reads the instruction at that address. The PC then moves on to the following instruction.
-> - **Decode**: the instruction decoder finds out which operation it is and which registers it uses.
-> - **Execute**: the ALU takes the values from the registers (R1, R2, ...), computes, and the result goes back into a register.
-> - The **flags** keep facts about the last result, for example "the result was zero" or "there was a carry". A later instruction can test them to decide a jump.
-> - RISC means "reduced instruction set computer": few, simple instructions, and each one does one small step.
-
-> [!info] The numbers behind slides 19 to 21 (beyond the slides)
-> - **Default 1 MHz.** A new chip uses the internal 8 MHz oscillator and divides it by 8: $8\ \text{MHz}/8=1\ \text{MHz}$.
-> - **Input levels.** "$V_{cc}/2$" is a rule of thumb. The datasheet promises a 1 only above $0.6\,V_{cc}$ and a 0 only below $0.3\,V_{cc}$. At $V_{cc}=5$ V these are 3.0 V and 1.5 V. Between them the result is not guaranteed.
-> - **I2C, 128 devices.** An I2C address has 7 bits, so there are $2^7=128$ addresses.
-> - **Timer width.** An $n$-bit timer counts from 0 to $2^n-1$ and then starts again at 0 (overflow). 8-bit: 0 to 255, that is 256 steps. 16-bit: 0 to 65535, that is 65536 steps.
-> - **ADC, 10 bit.** The ADC turns a voltage between 0 V and the reference $V_{ref}$ (5 V on the Uno) into a number from 0 to $2^{10}-1=1023$:
-> $$\text{code}=\left\lfloor\frac{V_{in}}{V_{ref}}\cdot1024\right\rfloor$$
-> One step is $5/1024=0.00488$ V $=4.88$ mV. The 6 channels are the pins ADC0 to ADC5 (PC0 to PC5 in the pinout of slide 22).
-
-> [!question]- Check (deck B, slide 18): The instruction "add R2 to R1" is next in the program. Put the blocks of the right figure in the order in which they work, and say what each one does for this instruction.
-> 1. PC: gives the address of the instruction.
-> 2. Memory and instruction fetch: the instruction is read from program memory at that address.
-> 3. Instruction decoder: it recognises "add" and selects the registers R1 and R2.
-> 4. ALU: it adds the two register values.
-> 5. Registers and flags: the sum is written back to R1, and the flags are updated (for example the carry flag if the sum did not fit in 8 bits).
-
-> [!question]- Check (deck B, slide 19a): In which of the three memories of slide 19 is each item kept, and what happens to it at power-off? (a) the compiled program, (b) a loop counter, (c) a calibration value that the device measured once and must still know next week.
-> (a) Program ROM (flash). It stays.
-> (b) RAM. It is temporary data and is lost.
-> (c) EEPROM. It is "permanent but critical data", it stays, and the program itself can write it.
-
-> [!question]- Check (deck B, slide 19b): By slide 19 the master clock is 8 MHz and the CPU clock is 1 MHz by default. What is the division factor? How long is one CPU clock period at 1 MHz and at the Uno's 16 MHz, and how many clock periods fit into 1 ms at 16 MHz?
-> Factor: $8\ \text{MHz}/1\ \text{MHz}=8$.
-> Period $T=1/f$. At 1 MHz: $T=1/10^6\ \text{s}=1\ \mu\text{s}$.
-> At 16 MHz: $T=1/(16\times10^6)\ \text{s}=62.5$ ns.
-> In 1 ms: $16\times10^6\times0.001=16\,000$ periods.
-
-> [!question]- Check (deck B, slide 20a): $V_{cc}=5$ V. A pin is an input. What does it read at 3.4 V and at 1.2 V by the rule of slide 20? The same pin is then an output and the program writes logic 1. What voltage is on the pin? What is the threshold if the chip runs at 3.3 V?
-> Threshold: $V_{cc}/2=5/2=2.5$ V.
-> 3.4 V is above 2.5 V: logic 1. 1.2 V is below 2.5 V: logic 0.
-> Output logic 1 = supply voltage = 5 V. Output logic 0 = ground = 0 V.
-> At $V_{cc}=3.3$ V the threshold is $3.3/2=1.65$ V.
-> "$V_{cc}/2$" is the simple rule of the slide, not an exact threshold (beyond the slides). The datasheet guarantees logic 1 only from $0.6\,V_{cc}=3.0$ V up and logic 0 only from $0.3\,V_{cc}=1.5$ V down (at 5 V). Here 3.4 V is above 3.0 V and 1.2 V is below 1.5 V, so both readings are also guaranteed. A level such as 2.7 V would not be guaranteed.
-
-> [!question]- Check (deck B, slide 20b): Choose USART, SPI or I2C by the slide: (a) send measured values to a terminal program on the PC, (b) read a fast memory chip a few centimetres away, (c) connect five sensors with as few wires as possible. Can one program use all of them?
-> (a) USART: "typically for communication with PC".
-> (b) SPI: very fast, over a short distance, for example with memories.
-> (c) I2C: many devices share the same bus of only two wires (see the Notes), up to 128 by the slide.
-> Yes. They are three separate hardware units in the chip, and all three can be used at the same time.
-
-> [!question]- Check (deck B, slide 20c): Timer 0 is 8-bit and Timer 1 is 16-bit. Each counts one step per clock period at 16 MHz. After how much time does each one overflow?
-> Steps until overflow: $2^8=256$ and $2^{16}=65\,536$.
-> Time = steps / frequency.
-> Timer 0: $256/(16\times10^6)=16\ \mu\text{s}$.
-> Timer 1: $65\,536/(16\times10^6)=4.096$ ms.
-> The 16-bit timer can measure a time 256 times longer.
-
-> [!question]- Check (deck B, slide 21a): The ADC has 10-bit resolution and the reference is 5 V. How many different values can it give? How large is one step? Which number does it give for an input of 3.3 V?
-> Values: $2^{10}=1024$ (0 to 1023).
-> Step: $5/1024=4.88$ mV.
-> Code: $3.3/5\times1024=675.84$, rounded down: **675**.
-> Check: $675\times5/1024=3.296$ V, just under 3.3 V.
-
-> [!question]- Check (deck B, slide 21b): A program blinks an LED and must also react to data on the serial port. Without interrupts it must ask "is there data?" again and again. What changes with an interrupt, and what does the slide mean by "free microcontroller for other useful tasks"? Which unit raises the interrupts "a counter value being reached" and "an analog-to-digital conversion finishing"?
-> With an interrupt the hardware watches for the event. When a byte arrives, the CPU stops the main program for a moment, runs a specific piece of code (the interrupt service routine), and then continues where it stopped.
-> So the main program does not have to check all the time. It is free to do other work, here the blinking.
-> "Counter value reached" comes from a timer/counter. "Conversion finishing" comes from the ADC.
-
-> [!question]- Check (deck B, slide 22a): Read the block diagram and the pinout. How many I/O pins do the three ports have together? Confirm the number from the 28 pins of the package. Which package pin is PB5, and what is its second job?
-> Block diagram: PORT D (8) + PORT B (8) + PORT C (7) $=23$ I/O pins.
-> Pinout: 28 pins minus the 5 supply and reference pins (VCC, GND, GND, AREF, AVCC) $=23$. The same.
-> PB5 is package pin 19. Its second job is SCK, the clock line of SPI.
-> On the Uno three of the 23 are taken: PB6 and PB7 by the 16 MHz crystal (XTAL1, XTAL2) and PC6 by RESET. That leaves $23-3=20$ pins.
-
-> [!question]- Check (deck B, slide 22b): The diagram shows 32K flash and 2K SRAM. A program wants the array `uint16_t buf[1500];`. Does it fit? What is the largest number of such elements that could ever fit in the SRAM?
-> One `uint16_t` is 2 bytes. The array needs $1500\times2=3000$ bytes.
-> SRAM: $2\times1024=2048$ bytes. $3000>2048$, so it does not fit.
-> Upper limit: $2048/2=1024$ elements, and only if nothing else used the SRAM. In practice it is fewer, because other variables and the stack need room too.
-
-> [!question]- Check (deck B, slide 23): The slide writes `PORTB = 42;`. All port B pins are outputs. Which pins are HIGH after this line? Which number makes only PB0 and PB5 HIGH? If only PB2 and PB4 are HIGH, what does `thePins = PINB;` give?
-> $42=32+8+2=2^5+2^3+2^1=0\text{b}00101010$. Bits 5, 3 and 1 are set, so PB5, PB3 and PB1 are HIGH.
-> PB0 and PB5: $2^0+2^5=1+32=33$ ($0\text{b}00100001$).
-> PB2 and PB4: $2^2+2^4=4+16=20$, so `thePins` is 20 ($0\text{b}00010100$).
-> One 8-bit register holds the state of all 8 pins of a bank, one bit per pin.
+> [!question]- Check (deck B, slide 23): After `PORTB = 42;` (all outputs), which PB pins are HIGH? What value sets only PB0 and PB5 HIGH?
+> $42=32+8+2=\texttt{0b00101010}\implies$ **PB5, PB3, PB1** HIGH. Only PB0 and PB5: $2^0+2^5=$ **33** (`0b00100001`).
 
 ## Key formulas and terms
 | Term | Meaning / formula |
 |---|---|
-| Embedded system | a dedicated computer inside a device: sensors → MCU → actuators |
-| Sensor / actuator | the program reads a sensor (input), drives an actuator (output) |
-| MCU vs MPU | MCU = CPU + memory + I/O on one chip, MPU = CPU only |
-| Single-board computer | a complete computer on one board, e.g. Arduino Uno |
-| Boards | Arduino Uno (ATmega328P, 8-bit, 16 MHz), STM32F407 Discovery (32-bit ARM) |
-| ATmega328P memory | 32 KB flash, 2 KB SRAM, 1 KB EEPROM |
-| Largest 8-bit value | $2^8-1=255$ |
-| Grade | $0.32\cdot\text{midterm}+0.50\cdot\text{final}+\text{lab points}$ |
-| Rules | no lab make-up, attendance below 50 % gives FX |
+| Embedded system | Dedicated computer inside a device: sensors $\to$ MCU $\to$ actuators |
+| MCU vs. MPU | MCU = CPU + memory + I/O on one chip; MPU = CPU only (external memory) |
+| Course boards | Arduino Uno (ATmega328P, 8-bit, 16 MHz); STM32F407 Discovery (32-bit ARM) |
+| ATmega328P memory | 32 KB Flash, 2 KB SRAM, 1 KB EEPROM; max 8-bit value $2^8-1=255$ |
+| LED resistor / LDR | $R=(V_{cc}-V_f)/I$; $V_{\text{out}}=V_{cc}\cdot R_1/(R_{\text{LDR}}+R_1)$ |
+| 10-bit ADC code | $\lfloor (V_{\text{in}}/V_{\text{ref}})\cdot 1024\rfloor$ ($4.88\text{ mV/step}$ at 5 V) |
+| Grade & rules | $0.32\cdot\text{midterm}+0.50\cdot\text{final}+\text{labs}$; no lab make-up; $<50\%$ attendance = FX |
 
 ## Check yourself
-> [!question]- 1. True or false: a microprocessor contains its own program memory.
-> False. An MPU is the CPU only, program memory sits on another chip. Having it on the chip is what makes a chip an MCU.
+> [!question]- 1. Does a microprocessor contain its own program memory on-chip? Explain the difference from a microcontroller.
+> **No.** An MPU is CPU-only; program memory sits on external chips. Integrating CPU, memory, and I/O on one chip defines an MCU.
 
-> [!question]- 2. A smart thermostat reads a temperature sensor, shows the temperature and switches a heater relay. List sensors and actuators.
-> Read: the temperature sensor (sensor). Driven: the display and the heater relay (actuators). On-chip parts needed: CPU and flash, RAM, an ADC or a digital bus such as I2C for the sensor, output pins for the relay, a timer to measure at fixed intervals.
+> [!question]- 2. A smart thermostat reads a temperature sensor, updates a display, and switches a heater relay. Classify sensors vs. actuators and name the required on-chip MCU units.
+> **Sensor:** temperature sensor. **Actuators:** display, heater relay. **MCU units:** CPU + Flash, RAM, ADC (or I2C), output GPIO pins, timer.
 
-> [!question]- 3. Midterm 45, final 55, labs 12. Compute the total.
-> $0.32\times45=14.4$, $0.50\times55=27.5$, so $14.4+27.5+12=$ **53.9**.
+> [!question]- 3. Midterm 45, final 55, labs 12. Compute the weighted total.
+> $0.32(45)+0.50(55)+12=14.4+27.5+12=$ **53.9**.
 
-> [!question]- 4. Two labs missed, full marks in the other four, midterm 50. What final score gives a total of 60?
-> Labs $4\times3=12$, midterm $0.32\times50=16$, so far 28. Needed from the final: $60-28=32$. $0.5\,x=32$, so $x=$ **64**.
+> [!question]- 4. Two labs missed, full marks on the other four, midterm 50. What final score yields a total of 60?
+> Labs $4\times 3=12$, midterm $0.32(50)=16$ (subtotal 28). Need $60-28=32$ from final $\implies 0.5x=32\implies x=$ **64**.
 
-> [!question]- 5. Compare the AVR and the ARM chip of this course in three points.
-> Data width: 8-bit against 32-bit. Speed: 16 MHz against up to 168 MHz. Memory: 32 KB against 1 MB flash, 2 KB against 192 KB SRAM.
+> [!question]- 5. Compare the course's AVR and ARM MCUs on data width, clock speed, and Flash/SRAM.
+> 8-bit vs. 32-bit; 16 MHz vs. up to 168 MHz; 32 KB / 2 KB vs. 1 MB / 192 KB.
 
-> [!question]- 6. In Lab 1 the yellow LED is on Uno pin 12. Which port bit is it, and which two lines switch it on?
-> Pins 8 to 13 are port B bits 0 to 5, so pin 12 is bit $12-8=4$: **PB4**.
+> [!question]- 6. In Lab 1, the yellow LED is on Uno pin 12. Identify the port bit and write the two C lines that turn it on.
+> D8–D13 map to PB0–PB5, so D12 = **PB4**.
 > ```c
-> DDRB  |= (1 << PB4);   // DDRB:  0b00000000 -> 0b00010000 (output)
-> PORTB |= (1 << PB4);   // PORTB: 0b00000000 -> 0b00010000 (HIGH, LED on)
+> DDRB  |= (1 << PB4);   // output
+> PORTB |= (1 << PB4);   // HIGH (LED on)
 > ```
 
 ## Links
