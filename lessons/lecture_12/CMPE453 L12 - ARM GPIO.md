@@ -35,7 +35,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 ### Slide 3 · Enabling port clocks in `RCC->AHB1ENR`
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p003.jpg]]
 
-- `RCC->AHB1ENR` bit positions map alphabetically: bit `0` = `GPIOA`, `1` = `GPIOB`, `2` = `GPIOC`, `3` = `GPIOD` (LEDs), `4` = `GPIOE` (CMSIS macro: `RCC_AHB1ENR_GPIODEN`).
+- **`RCC`** (**Reset and Clock Control**) is a CMSIS struct in the STM32F4 headers; **`AHB1ENR`** gates clocks for GPIO ports (`GPIOA`–`GPIOK`, MCU-dependent).
+- Bits map alphabetically from `0`: `0` = `GPIOA`, `1` = `GPIOB`, `2` = `GPIOC`, `3` = `GPIOD` (LEDs), `4` = `GPIOE` (`RCC_AHB1ENR_GPIOAEN`, `RCC_AHB1ENR_GPIODEN`).
+- Enable `GPIOD` and `GPIOA` with `RCC->AHB1ENR |= (1U << 3);` and `|= (1U << 0);` before accessing port registers.
 
 > [!warning] Watch out
 > - **Always use `|=`, never `=`** on `RCC->AHB1ENR`; writing `=` clears every other port/DMA clock bit!
@@ -65,8 +67,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > Slide 5 writes `~(3 << 24)`. For **pin 15** (`2 * 15 = 30`), shifting signed `3 << 30` writes into the sign bit (bit 31), causing **C undefined behavior**. Always use unsigned literals: `~(3U << (2 * n))` and `(1U << (2 * n))`.
 
 > [!question]- Check (slide 5): Pin `PD15` is currently in Alternate Function mode (`10`). (a) What mode does it enter if you run only `GPIOD->MODER |= (1U << 30);`? (b) Write the exact two C lines to configure `PD15` as Output (`01`) safely.
-> (a) **Analog mode (`11`)**, since `10 | 01 = 11`.
-> (b) `GPIOD->MODER &= ~(3U << 30);` followed by `GPIOD->MODER |= (1U << 30);`.
+> - **(a) Bit-slice corruption:** Pin `15` occupies `MODER` bits `[2n+1 : 2n] = [31:30]`. OR-ing `01` onto existing `10` yields `10 | 01 = 11` (**Analog mode**).
+> - **(b) Safe clear-before-set:** Clear both bits first (`3U = 0b11` shifted to bit `2 * 15 = 30`), then set Output (`01`):
+>   `GPIOD->MODER &= ~(3U << 30);` followed by `GPIOD->MODER |= (1U << 30);`.
 
 ## 4. Step 3: Output writes (`ODR` vs `BSRR`) and atomic bit control (slides 6-7)
 
@@ -136,7 +139,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 ### Slide 11 · Autocomplete in STM32CubeIDE (`Ctrl + Space`)
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p011.jpg]]
 
-- **`Ctrl + Space`** triggers **Content Assist**, listing matching `BSP_*` / `HAL_*` symbols and exact parameter lists so you never guess function signatures.
+- Pressing **`Ctrl + Space`** in STM32CubeIDE triggers **Content Assist**, listing every matching `BSP_*`, `HAL_*`, and CMSIS register symbol along with its exact parameter list and return type.
+- Pressing `Ctrl + Space` a second time switches to **Template Proposals** (standard code snippets), avoiding guesswork over verbose STM32 names.
+- Using Content Assist prevents hard-to-spot typos (like `BSSR` vs `BSRR` or mismatched `BSP_LED_Toggle` arguments) directly at edit time.
 
 > [!warning] Watch out
 > Slide 11's popup shows a zero-arg wrapper `BSP_LED_Toggle(void)` whereas slide 10's official Discovery BSP takes `Led_TypeDef Led`. Always trust your project's own header shown by `Ctrl + Space` / `F3`.
@@ -149,7 +154,9 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 ### Slide 12 · Compass LED layout and chase direction
 ![[cmpe453_lecture_12_lecture12_arm_gpio_p012.jpg]]
 
-- **Clockwise** around the Discovery diamond: `PD12` (`LD4`, Green, W) $\to$ `PD13` (`LD3`, Orange, N) $\to$ `PD14` (`LD5`, Red, E) $\to$ `PD15` (`LD6`, Blue, S). Reverse for counter-clockwise.
+- The lab pairs blue user button **`B1` (`PA0`)** with four user LEDs (**`LD3`–`LD6`**) arranged in a compass diamond on `STM32F407G-DISC1`.
+- **Clockwise** from West: `PD12` (`LD4`, Green, W) $\to$ `PD13` (`LD3`, Orange, N) $\to$ `PD14` (`LD5`, Red, E) $\to$ `PD15` (`LD6`, Blue, S); reverse for **counter-clockwise**.
+- Watch the swapped numbering (`LD4` on `PD12`, `LD3` on `PD13`) when mapping CubeMX pins to board directions.
 
 > [!question]- Check (slide 12): Starting at `PD12` (Green), write the exact pin-and-color order for a **counter-clockwise** LED sweep.
 > `PD12` (`LD4`, Green) $\to$ `PD15` (`LD6`, Blue) $\to$ `PD14` (`LD5`, Red) $\to$ `PD13` (`LD3`, Orange).
@@ -197,8 +204,12 @@ slides: lectures/lecture_12/Lecture12_ARM_GPI0.pdf
 > If the ISR fires between main's `LDR` (which saw `PD15 = 1`) and `STR`, main writes back the stale `PD15 = 1`, erasing the ISR's clear. **Fix:** `GPIOD->BSRR = (1U << 12);` in main and `GPIOD->BSRR = (1U << 31);` (`15 + 16`) in the ISR.
 
 > [!question]- 3. Write **one** C statement using `GPIOD->BSRR` to turn **Green (`PD12`)** and **Red (`PD14`)** ON while turning **Orange (`PD13`)** and **Blue (`PD15`)** OFF on the exact same clock cycle.
+> - **BSRR half-word rule:** lower 16 bits (`0..15`) hold SET bits **`BSn = n`**; upper 16 bits (`16..31`) hold RESET bits **`BRn = n + 16`** (`0` bits take no action).
+> - **SET (ON):** Green `PD12` $\to$ `BS12` = bit **`12`** (`1U << 12`); Red `PD14` $\to$ `BS14` = bit **`14`** (`1U << 14`).
+> - **RESET (OFF):** Orange `PD13` $\to$ `BR13 = 13 + 16 =` bit **`29`** (`1U << 29`); Blue `PD15` $\to$ `BR15 = 15 + 16 =` bit **`31`** (`1U << 31`).
+> - Single atomic store (`=`, never `|=`):
 > ```c
-> GPIOD->BSRR = (1U << 12) | (1U << 14) | (1U << 29) | (1U << 31); // BR13=29, BR15=31
+> GPIOD->BSRR = (1U << 12) | (1U << 14) | (1U << 29) | (1U << 31); // 0xA0005000U
 > ```
 
 > [!question]- 4. Porting from `STM32F407G-DISC1` to a custom `STM32F407` PCB with LEDs on `PB0`/`PB1`: which call breaks (`BSP_LED_Toggle`, `HAL_GPIO_TogglePin`, or `GPIOB->BSRR`), which only needs new arguments, and which toggles fastest?

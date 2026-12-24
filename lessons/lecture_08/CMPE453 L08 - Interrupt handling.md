@@ -38,7 +38,8 @@ slides: lectures/lecture_8/Lecture8.pdf
 > The table prints `0x002` for `INT0`; the 4-digit hex word address is **`0x0002`**.
 
 > [!question]- Check (slide 3): (a) Compute the flash word address of vector 22 (`ADC`). (b) `TIMER0_OVF` (vec 17), `INT1` (vec 3), and `PCINT0` (vec 4) all fire at the same instant while enabled. In what order do their ISRs execute?
-> (a) $2(22-1)=42=\mathbf{\texttt{0x002A}}$. (b) Lowest vector number first: **`INT1` $\to$ `PCINT0` $\to$ `TIMER0_OVF`**.
+> - **(a) Flash word address:** $\text{addr} = 2(n - 1) = 2(22 - 1) = 42 = 2 \times 16 + 10 =$ **`0x002A`**.
+> - **(b) Execution order:** lowest vector number has highest priority $\implies$ **`INT1` (3) $\to$ `PCINT0` (4) $\to$ `TIMER0_OVF` (17)**.
 
 ## 3. What the CPU does when an interrupt arrives (slides 4–5)
 
@@ -153,7 +154,9 @@ slides: lectures/lecture_8/Lecture8.pdf
 - **Example (`INT0` falling + `INT1` rising):** `EICRA = (1 << ISC11) | (1 << ISC10) | (1 << ISC01);` (`0x0E`), `EIMSK = (1 << INT1) | (1 << INT0);` (`0x03`), `sei();`. Writing an output pin on `PD2`/`PD3` also fires `INT0`/`INT1` (AVR's way to trigger a software interrupt).
 
 > [!question]- Check (slide 13): (a) Give `EICRA` in hex for `INT0` rising edge and `INT1` any logical change. (b) Decode `EICRA = 0x09`. (c) Which `ISC` mode gives exactly one interrupt per active-low pulse?
-> (a) `0b00000111` = **`0x07`**. (b) `0b00001001` $\to$ `INT1` **falling edge** (`10`), `INT0` **any change** (`01`). (c) **Falling (`10`)** or **rising (`11`)** (`01` fires twice; `00` loops continuously while low).
+> - **(a) Encode `EICRA` (`[7:4]=0000`, `ISC11:10` at b3:2, `ISC01:00` at b1:0):** `INT1` any change $\to$ `ISC11:10 = 01`; `INT0` rising edge $\to$ `ISC01:00 = 11` $\implies$ `0b0000_0111` = **`0x07`**.
+> - **(b) Decode `0x09` = `0b0000_1001`:** `ISC11:10 (b3:2) = 10` $\to$ `INT1` **falling edge**; `ISC01:00 (b1:0) = 01` $\to$ `INT0` **any logical change**.
+> - **(c) Single trigger:** **Falling (`10`)** or **rising (`11`)** (`01` fires twice; `00` loops continuously while low).
 
 ## 7. The INT0 program and ISR safety rules (slide 14)
 
@@ -219,7 +222,10 @@ ISR(PCINT2_vect) {
 > The slide text writes "PC0-PC7 (Bank 1)"; the table below it is correct: **`PC0..PC6`** (7 pins).
 
 > [!question]- Check (slide 16): Buttons sit on `D9`, `A3`, and `D6`. Give each pin's AVR name, `PCINT` number, ISR vector, and the hex values of `PCMSK0`, `PCMSK1`, `PCMSK2`, and `PCICR`.
-> `D9` = `PB1` (`PCINT1`, `PCINT0_vect`, `PCMSK0 = 0x02`); `A3` = `PC3` (`PCINT11`, `PCINT1_vect`, `PCMSK1 = 0x08`); `D6` = `PD6` (`PCINT22`, `PCINT2_vect`, `PCMSK2 = 0x40`). All 3 banks active $\implies$ `PCICR =` **`0x07`**.
+> - **`D9`** = `PB1` $\to$ `PCINT1` (bank 0, `PCINT0_vect`): `PCMSK0 = (1 << 1) = 0b0000_0010` = **`0x02`**.
+> - **`A3`** = `PC3` $\to$ `PCINT(8+3) = PCINT11` (bank 1, `PCINT1_vect`): `PCMSK1 = (1 << 3) = 0b0000_1000` = **`0x08`**.
+> - **`D6`** = `PD6` $\to$ `PCINT(16+6) = PCINT22` (bank 2, `PCINT2_vect`): `PCMSK2 = (1 << 6) = 0b0100_0000` = **`0x40`**.
+> - **`PCICR`:** all three banks (`PCIE2` b2, `PCIE1` b1, `PCIE0` b0) enabled $\implies$ `0b0000_0111` = **`0x07`**.
 
 ### Slide 17 · Three-layer enable architecture
 ![[cmpe453_lecture_8_lecture8_p017.jpg]]
@@ -238,38 +244,49 @@ ISR(PCINT2_vect) {
 - Mask bit position always equals the pin's bit inside its port, so `(1 << PCINT10)` and `(1 << PC2)` both equal `1 << 2` = `0x04` in `PCMSK1` (bit 7 of `PCMSK1` is unused because `PC7` does not exist).
 
 > [!question]- Check (slide 18): Write one C line and the resulting hex value of `PCMSK1` to enable pin-change interrupts on Uno pins `A0` and `A4`.
-> `A0` = `PC0` (`PCINT8`, b0), `A4` = `PC4` (`PCINT12`, b4) $\implies$ `PCMSK1 |= (1 << PCINT12) | (1 << PCINT8);` = **`0x11`**.
+> - `A0` = `PC0` $\to$ `PCINT8` (bit 0 = `0b0000_0001` = `0x01`); `A4` = `PC4` $\to$ `PCINT12` (bit 4 = `0b0001_0000` = `0x10`).
+> - C line: `PCMSK1 |= (1 << PCINT12) | (1 << PCINT8);` $\implies$ `0b0001_0000 | 0b0000_0001 = 0b0001_0001` = **`0x11`**.
 
 ### Slide 19 · Layer 2: `PCICR` bank enable
 ![[cmpe453_lecture_8_lecture8_p019.jpg]]
 
-- `PCICR` bits `2, 1, 0` are `PCIE2` (port D), `PCIE1` (port C), `PCIE0` (port B). For `PC2` (bank 1): `PCICR |= (1 << PCIE1);` (`0x02`).
+- `PCICR` (`0x68`) gates each port bank: bit `2` = `PCIE2` (Port D), bit `1` = `PCIE1` (Port C), bit `0` = `PCIE0` (Port B); bits `7..3` are reserved `0`.
+- `PCINT10` (`PC2`, Uno `A2`) belongs to Port C (bank 1), so enable bank 1 with `PCICR |= (1 << PCIE1);` (`0x02`).
+- Use `|=` (never `=`) to preserve other enabled banks, and clear any stale `PCIF1` flag in `PCIFR` beforehand.
 
 ### Slide 20 · Layer 3: global enable (`sei()`)
 ![[cmpe453_lecture_8_lecture8_p020.jpg]]
 
-- Call `sei();` so changes on `PC2` now trigger `ISR(PCINT1_vect)`.
+- Layer 3 closes the final switch by setting bit `7` (`I`) of `SREG` (`0x3F`/`0x5F`, reset value `0`), globally enabling every locally unmasked interrupt source at once.
+- Call **`sei();`** (single-cycle `SEI` instruction from `<avr/interrupt.h>`) **last**, after `PCMSK1` and `PCICR` are configured, so no half-configured interrupt fires mid-initialization.
+- With all three gates (`PCINT10` $\land$ `PCIE1` $\land$ `SREG.I`) active, any rising or falling edge on `PC2` vectors to `ISR(PCINT1_vect)`.
 
 > [!warning] Slide error (slide 20)
 > `SREG |= (1 << I);` **does not compile** in `avr-gcc` (`'I' undeclared`). The macro name is `SREG_I` (7), so use **`sei();`** (preferred, 1 instruction) or `SREG |= (1 << SREG_I);`.
 
 > [!question]- Check (slides 19–20): Find both bugs in `PCMSK1 |= (1 << PCINT10); PCICR |= (1 << PCIE2); SREG |= (1 << I);` (intended for `PC2`) and give the corrected `PCMSK1` and `PCICR` hex values.
-> Bug 1: `PCIE2` enables port D; `PC2` needs **`PCIE1`**. Bug 2: `I` is undeclared; use **`sei();`**. Corrected values: `PCMSK1 =` **`0x04`**, `PCICR =` **`0x02`**.
+> - **Bug 1:** `PCIE2` (bit 2) enables Port D (bank 2); `PC2` belongs to Port C (bank 1), so it requires **`PCIE1`** (bit 1).
+> - **Bug 2:** `I` is undeclared in `avr-gcc`; replace `SREG |= (1 << I);` with **`sei();`**.
+> - **Corrected values:** `PCMSK1 = (1 << 2) = 0b0000_0100` = **`0x04`**, `PCICR = (1 << 1) = 0b0000_0010` = **`0x02`**.
 
 ## 10. Example 2: enable `PCINT21` on `PD5` (slides 21–23)
 
 ### Slide 21 · Layer 1 for `PCINT21` (`PD5`, bank 2)
 ![[cmpe453_lecture_8_lecture8_p021.jpg]]
 
-- `PD5` (Uno `D5`) = `PCINT(16+5)` = `PCINT21` $\implies$ `PCMSK2 |= (1 << PCINT21);` (`0x20`).
+- `PD5` (Uno `D5`, DIP pin 11) resides in Port D (bank 2), where pin-change numbers follow `PCINT(16 + k)` $\implies$ `PCINT(16 + 5) = PCINT21` in `PCMSK2` (`0x6D`).
+- Enable Layer 1 with `PCMSK2 |= (1 << PCINT21);` or `PCMSK2 |= (1 << PD5);`—both `<avr/io.h>` macros expand to bit position `5` (`1 << 5 = 0b0010_0000 = 0x20`).
+- Using `|=` preserves any other Port D pins (`PCINT16..23`) already enabled in `PCMSK2`.
 
 > [!question]- Check (slide 21): Why does `(1 << PCINT21)` equal `(1 << PD5)` in `PCMSK2`, and what is the hex value of `PCMSK2` if only `PD5` is enabled?
-> Both macros equal bit position **5** (pin number inside port D), so `1 << 5` = **`0x20`**.
+> Both macros equal bit index **5** (pin 5 inside Port D), so `1 << 5 = 0b0010_0000` = **`0x20`**.
 
 ### Slide 22 · Layer 2 for bank 2 (`PCIE2`)
 ![[cmpe453_lecture_8_lecture8_p022.jpg]]
 
-- Bank 2 (port D) uses `PCICR |= (1 << PCIE2);` (`0x04`); clear any stale flag first with `PCIFR = (1 << PCIF2);`.
+- Because `PCINT21` (`PD5`) sits in Port D (bank 2), Layer 2 enables bit `2` (`PCIE2`) of `PCICR` (`0x68`) via `PCICR |= (1 << PCIE2);` (`0b0000_0100 = 0x04`).
+- Clear any stale Port D flag before enabling (`PCIFR = (1 << PCIF2);`, write-1-to-clear) so an earlier floating or power-up transition does not immediately trigger `ISR(PCINT2_vect)`.
+- Enabling `PCIE2` activates the Port D bank gate, while `PCMSK2` still restricts interrupts strictly to masked pins.
 
 > [!warning] Slide error (slide 22)
 > The prompt still reads "enable `PCINT10`" (copy-paste from Example 1); this is **`PCINT21`** (the code `PCIE2` for bank 2 is right).
@@ -284,7 +301,8 @@ ISR(PCINT2_vect) {
 > Repeats both earlier errors: prompt says `PCINT10` (means `PCINT21`) and code shows `SREG |= (1 << I);` (use `sei();`).
 
 > [!question]- Check (slides 21–23): You add a second pull-up button on `PD7` (`D7`) alongside `PD5`. (a) Give the new hex values of `PCMSK2` and `PCICR`. (b) How many ISRs do you write, and how does the ISR tell `PD7` pressed apart from `PD5`?
-> (a) `PCMSK2 = (1 << PCINT23) | (1 << PCINT21)` = **`0xA0`**; `PCICR` stays **`0x04`**. (b) **One** (`ISR(PCINT2_vect)`). Compare `changed = PIND ^ oldD`: bit 7 (`0x80`) set and `PIND & (1 << PD7) == 0` identifies a falling edge on `PD7`.
+> - **(a) Register values:** `PD7` = `PCINT23` (b7 = `0x80`) and `PD5` = `PCINT21` (b5 = `0x20`) $\implies$ `PCMSK2 = (1 << 7) | (1 << 5) = 0b1010_0000` = **`0xA0`**; both share Port D (bank 2), so `PCICR` stays `(1 << PCIE2) = 0b0000_0100` = **`0x04`**.
+> - **(b) Shared ISR dispatch:** Write **one** ISR (`ISR(PCINT2_vect)`). Compute `changed = PIND ^ oldD`; if `(changed & (1 << PD7))` (`0x80`) is set and `(PIND & (1 << PD7)) == 0`, `PD7` just had a falling edge (pressed).
 
 ## Key formulas and terms
 | Term | Meaning / formula |
@@ -305,7 +323,10 @@ ISR(PCINT2_vect) {
 
 ## Check yourself
 > [!question]- 1. Write the complete setup (with hex register values) so a rising edge on Uno `D3` triggers `ISR(INT1_vect)`.
-> `D3` = `PD3` = `INT1`. `EICRA = (1 << ISC11) | (1 << ISC10);` (**`0x0C`**); `EIFR = (1 << INTF1);` (**`0x02`**); `EIMSK = (1 << INT1);` (**`0x02`**); `sei();`.
+> - Pin mapping: Uno `D3` = `PD3` = **`INT1`**.
+> - `EICRA` (`ISC11:10` at b3:2 = `11` for rising edge, `ISC01:00` = `00`): `EICRA = (1 << ISC11) | (1 << ISC10);` $\to$ `0b0000_1100` = **`0x0C`**.
+> - Clear stale flag (`INTF1` at b1): `EIFR = (1 << INTF1);` $\to$ `0b0000_0010` = **`0x02`**.
+> - Local & global enable (`INT1` at b1): `EIMSK = (1 << INT1);` $\to$ `0b0000_0010` = **`0x02`**, followed by **`sei();`**.
 
 > [!question]- 2. Main loops `while (!done) {}` while an ISR sets `done = 1;`, but with `-Os` optimization main hangs forever. Why, and what is the one-word fix?
 > The compiler sees nothing in main modifying `done`, caches `0` in a register, and never re-reads SRAM. Fix: declare **`volatile`** `uint8_t done = 0;`.
@@ -317,7 +338,10 @@ ISR(PCINT2_vect) {
 > **Switch bounce** creates multiple falling edges per press. Fixes: ~100 nF hardware RC capacitor or ~20 ms non-blocking timestamp debounce in main. `_delay_ms(20)` inside an ISR keeps `I = 0` for 20 ms, blocking and dropping other interrupts.
 
 > [!question]- 5. Decode `EIMSK = 0x03`, `EICRA = 0x0A`, `PCICR = 0x01`, `PCMSK0 = 0x01` (`I = 1`). If `PD2` falls, `PD3` falls, and `PB0` changes simultaneously, give the ISR execution order.
-> `INT0` and `INT1` enabled (both falling edge `10`); port B bank enabled for `PCINT0` (`PB0`/D8). Execution order by vector priority: **`INT0_vect` (2) $\to$ `INT1_vect` (3) $\to$ `PCINT0_vect` (4)** (with 1 main instruction between ISRs).
+> - `EIMSK = 0x03` (`0b0000_0011`): `INT1` (b1) and `INT0` (b0) both enabled.
+> - `EICRA = 0x0A` (`0b0000_1010`): `ISC11:10 (b3:2) = 10` (`INT1` falling edge) and `ISC01:00 (b1:0) = 10` (`INT0` falling edge).
+> - `PCICR = 0x01` (`PCIE0` b0 = Port B bank) and `PCMSK0 = 0x01` (`PCINT0` b0 = `PB0`/D8 enabled for any change).
+> - **Execution order (lowest vector number first):** **`INT0_vect` (vec 2) $\to$ `INT1_vect` (vec 3) $\to$ `PCINT0_vect` (vec 4)**, with 1 main instruction between consecutive ISRs.
 
 > [!question]- 6. What happens at runtime when `ADIE` and `sei()` are enabled, but the code either omits `ISR(ADC_vect)` or misspells it as `ISR(ADC_Vect)`?
 > In both cases vector `0x002A` retains `__bad_interrupt` (misspelling gives only a compiler warning), which jumps to `0x0000` and **restarts the MCU** on the first completed conversion.

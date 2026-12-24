@@ -90,15 +90,24 @@ slides: lectures/lecture_09/Lecture9.pdf
 > In ATmega32 `TCCR0`, `WGM01` (bit 3, `0x08`) and `WGM00` (bit 6, `0x40`) are **non-adjacent**. Setting bit 3 gives CTC (`0x08`); setting bit 6 gives Phase-Correct PWM (`0x40`).
 
 > [!question]- Check (slide 7): On ATmega32 (`FOC0 = 0`, `COM01:00 = 00`): (a) find binary and hex `TCCR0` for **CTC** with **`clk/64`**; (b) decode `TCCR0 = 0x05`.
-> (a) `WGM01=1` (b3) + `CS02:00=011` $\implies$ `0b00001011` = **`0x0B`**. (b) `0b00000101` $\implies$ **Normal mode**, **`clk/1024`**.
+> - **(a) Encode CTC + `clk/64`** (`[FOC0(b7) WGM00(b6) COM01:00(b5:4) WGM01(b3) CS02:00(b2:0)]`):
+>   - `WGM00 (b6) = 0`, `WGM01 (b3) = 1` (CTC); `CS02:00 (b2:0) = 011` (`clk/64`).
+>   - Binary $\to$ hex: `0b0000_1011` = **`0x0B`**.
+> - **(b) Decode `0x05` = `0b0000_0101`:**
+>   - `WGM00 (b6) = 0`, `WGM01 (b3) = 0` $\implies$ **Normal mode**.
+>   - `CS02:00 (b2:0) = 101` $\implies$ **`clk/1024`**.
 
 ### Slide 8 · Prescaled timer clock frequency and period
 ![[cmpe453_lecture_09_lecture9_p008.jpg]]
 
-- For prescaler $N\in\{1, 8, 64, 256, 1024\}$: $f_{\text{timer}} = f_{\text{XTAL}}/N$ and $T_{\text{timer}} = N/f_{\text{XTAL}}$.
+- For prescaler $N \in \{1, 8, 64, 256, 1024\}$: $f_{\text{timer}} = f_{\text{XTAL}} / N$ and $T_{\text{timer}} = N / f_{\text{XTAL}}$.
+- **Example 9-1:** Normal mode (`WGM00=0, WGM01=0`), `COM01:00=00`, no prescaler (`CS02:00=001`) gives `TCCR0 = 0b0000_0001 = 0x01`.
+- **Example 9-2 ($N = 1$):** $10\text{ MHz} \to 0.1\ \mu\text{s}$; $8\text{ MHz} \to 0.125\ \mu\text{s}$; $1\text{ MHz} \to 1\ \mu\text{s}$ ($16\text{ MHz}$ Uno $\to 62.5\text{ ns}$).
 
 > [!question]- Check (slide 8): At $f_{\text{XTAL}} = 16\text{ MHz}$ (Uno) with prescaler `clk/64`, find (a) $f_{\text{timer}}$, (b) $T_{\text{timer}}$, and (c) the longest single-overflow delay of 8-bit Timer0 from `TCNT0 = 0`.
-> (a) $16\text{ M}/64=\mathbf{250\text{ kHz}}$. (b) $1/250\text{ k}=\mathbf{4\ \mu\text{s}}$. (c) $256\cdot 4\ \mu\text{s}=\mathbf{1.024\text{ ms}}$.
+> - **(a) Timer frequency:** $f_{\text{timer}} = 16\text{ MHz} / 64 = \mathbf{250\text{ kHz}}$.
+> - **(b) Tick period:** $T_{\text{timer}} = 1 / 250\text{ kHz} = \mathbf{4\ \mu\text{s}}$.
+> - **(c) Max single-overflow delay:** $256 \times 4\ \mu\text{s} = 1024\ \mu\text{s} = \mathbf{1.024\text{ ms}}$.
 
 ### Slide 9 · `TIFR` flag register and write-1-to-clear
 ![[cmpe453_lecture_09_lecture9_p009.jpg]]
@@ -122,15 +131,20 @@ slides: lectures/lecture_09/Lecture9.pdf
 ### Slide 11 · Comparing Timer0, Timer1, and Timer2
 ![[cmpe453_lecture_09_lecture9_p011.jpg]]
 
-- **Timer0** & **Timer2**: 8-bit ($256$ steps, single `OCR0`/`OCR2` on ATmega32). **Timer1**: 16-bit ($65\,536$ steps, dual channels `OCR1A`/`OCR1B` $\to$ `OCF1A`/`OCF1B`, plus `ICF1`).
+- **Timer0** and **Timer2** are **8-bit** ($256$ steps, single `TCCR0`/`OCR0` and `TCCR2`/`OCR2` on ATmega32); **Timer1** is **16-bit** ($65\,536$ steps, split `TCCR1A`/`TCCR1B`, dual `OCR1A`/`OCR1B`).
+- `TCNTn` resets to `0`, counts up on each clock, is readable/loadable, and sets **`TOVn`** on rollover.
+- ATmega32 packs all flags into one shared `TIFR`: `[7:0] = OCF2, TOV2, ICF1, OCF1A, OCF1B, TOV1, OCF0, TOV0`.
 
 > [!question]- Check (slide 11): At $8\text{ MHz}$ (no prescaler, $T=0.125\ \mu\text{s}$), compare one full overflow period of Timer0 vs Timer1.
-> Timer0: $256\cdot 0.125=\mathbf{32\ \mu\text{s}}$. Timer1: $65\,536\cdot 0.125=\mathbf{8.192\text{ ms}}$ ($256\times$ longer).
+> - **Timer0 (8-bit):** $256 \times 0.125\ \mu\text{s} = \mathbf{32\ \mu\text{s}}$.
+> - **Timer1 (16-bit):** $65\,536 \times 0.125\ \mu\text{s} = 8192\ \mu\text{s} = \mathbf{8.192\text{ ms}}$ ($256\times$ longer).
 
 ### Slide 12 · `TCCRn`, `OCRn`, and compare-flag (`OCFn`) blocks
 ![[cmpe453_lecture_09_lecture9_p012.jpg]]
 
-- Each timer pairs a count register (`TCNTn`), a control register (`TCCRn`, resets to `0` = stopped), and a comparator checking `TCNTn == OCRn` to raise `OCFn` in `TIFR`.
+- **Comparator signal path:** `TCCRn` picks mode and clock; `TCNTn` increments each tick, feeding the rollover detector (`TOVn`) and an **equality comparator (`=`)** against `OCRn`.
+- When **`TCNTn == OCRn`**, hardware raises **`OCFn = 1`** in `TIFR` (`OCF0`, `OCF2`; Timer1 has dual comparators `OCR1A` $\to$ `OCF1A`, `OCR1B` $\to$ `OCF1B`).
+- **ATmega32 vs. ATmega328P:** ATmega32 shares one `TIFR` with single `TCCR0`/`OCR0`; ATmega328P splits timers into `TCCR0A`/`TCCR0B`, `OCR0A`/`OCR0B`, and per-timer `TIFR0`/`TIFR1`/`TIFR2`.
 
 > [!warning] Slide error (slide 12)
 > The first bullet says *"`TCCRn` : 0 when reset, counts up for each pulse"*—copy-paste from `TCNTn` on slide 11. `TCCRn` is the **control register** and never counts; **`TCNTn`** counts up.
@@ -154,10 +168,14 @@ slides: lectures/lecture_09/Lecture9.pdf
 ### Slide 14 · Example 1: `T0Delay()` with `TCNT0 = 0x20`, `TCCR0 = 0x01`
 ![[cmpe453_lecture_09_lecture9_p014.jpg]]
 
-- `TCNT0 = 0x20` (32) counts $256 - 32 = 224$ ticks (`0xE0`) at `clk/1` before setting `TOV0`: $28\ \mu\text{s}$ at $8\text{ MHz}$ ($14\ \mu\text{s}$ at $16\text{ MHz}$).
+- `main()` sets `DDRB = 0xFF;` and alternates `PORTB = 0x55;` / `0xAA;`, calling `T0Delay()` after each output.
+- **`T0Delay()` 6 mandatory steps:** (1) `TCNT0 = 0x20;` preload, (2) `TCCR0 = 0x01;` start (Normal, `/1`), (3) `while ((TIFR & 0x1) == 0);` poll `TOV0`, (4) **`TCCR0 = 0;`** stop, (5) **`TIFR = 0x1;`** write-1-to-clear `TOV0`, (6) return to reload/repeat.
+- Counting `0x20` (32) $\to$ rollover takes $256 - 32 = 224$ ticks: $28\ \mu\text{s}$ at $8\text{ MHz}$ ($14\ \mu\text{s}$ at $16\text{ MHz}$).
 
 > [!question]- Check (slide 14): In `T0Delay()`, compute (a) the tick count before overflow, (b) the delay at $\text{XTAL}=8\text{ MHz}$, and (c) why the final line writes `TIFR = 0x1;` instead of `TIFR = 0x0;`.
-> (a) $256 - 32 = \mathbf{224}$ ticks. (b) $224\cdot 0.125\ \mu\text{s} = \mathbf{28\ \mu\text{s}}$. (c) AVR flags are write-1-to-clear; writing `0` leaves `TOV0` stuck at `1`.
+> - **(a) Tick count:** `0x20` $= 32 \implies N = 256 - 32 = \mathbf{224}$ ticks (`0xE0`).
+> - **(b) Delay at $8\text{ MHz}$ (`/1`):** $T_{\text{clock}} = 1 / 8\text{ MHz} = 0.125\ \mu\text{s} \implies 224 \times 0.125\ \mu\text{s} = \mathbf{28\ \mu\text{s}}$.
+> - **(c) Flag clear:** AVR interrupt flags are **write-1-to-clear**; writing `0x0` leaves `TOV0` stuck at `1`.
 
 ### Slide 15 · Example 2: $70\ \mu\text{s}$ Normal-mode delay at $8\text{ MHz}$ (`1:8`)
 ![[cmpe453_lecture_09_lecture9_p015.jpg]]
@@ -166,7 +184,10 @@ slides: lectures/lecture_09/Lecture9.pdf
 - Toggling `PORTB.4` (`PORTB ^= 0x10;`) every $70\ \mu\text{s}$ produces a full square-wave period of $2\cdot 70 = 140\ \mu\text{s}$ ($f\approx 7.14\text{ kHz}$).
 
 > [!question]- Check (slide 15): Redesign Example 2 for a **$1\text{ ms}$** delay at $\text{XTAL} = 8\text{ MHz}$, Normal mode, prescaler **`1:64`**. Find $T_{\text{clock}}$, $N$, initial `TCNT0` (dec & hex), and `TCCR0` (hex).
-> $T_{\text{clock}}=64/8\text{ M}=\mathbf{8\ \mu\text{s}}$; $N=1000/8=\mathbf{125}$; $\text{TCNT0}=256-125=\mathbf{131}=\mathbf{\texttt{0x83}}$; `TCCR0` = **`0x03`**.
+> - **Step 1 (timer tick):** $T_{\text{clock}} = 64 / 8\text{ MHz} = \mathbf{8\ \mu\text{s}}$.
+> - **Step 2 (tick count):** $N = 1000\ \mu\text{s} / 8\ \mu\text{s} = \mathbf{125}$ ticks.
+> - **Step 3 (Normal-mode preload):** $\text{TCNT0} = 256 - 125 = \mathbf{131} = 128 + 3 = \texttt{0b1000\,0011} = \mathbf{\texttt{0x83}}$.
+> - **Step 4 (`TCCR0` bit-fields):** Normal mode (`WGM00 (b6) = 0`, `WGM01 (b3) = 0`), `FOC0 = 0`, `COM01:00 = 00`, and `clk/64` (`CS02:00 (b2:0) = 011`) $\implies$ `0b0000_0011` = **`0x03`**.
 
 ## 7. CTC mode: Clear Timer on Compare Match (slides 16–18)
 
@@ -196,7 +217,8 @@ slides: lectures/lecture_09/Lecture9.pdf
 - Prefix meanings: **`OC`** = output pin, **`OCF`** = flag in `TIFR`, **`OCR`** = compare register.
 
 > [!question]- Check (slide 18): Repeat Example 3 ($8\text{ MHz}$, `/1`, CTC) with `OCR0 = 39`. Find (a) time until `OCF0` sets, and (b) square-wave period and frequency if `OC0` toggles on every match.
-> (a) $(39+1)\cdot 0.125=\mathbf{5\ \mu\text{s}}$. (b) Full period $T=2\cdot 5=\mathbf{10\ \mu\text{s}}$, frequency $f=1/10\ \mu\text{s}=\mathbf{100\text{ kHz}}$.
+> - **(a) Match interval:** $T_{\text{clock}} = 1 / 8\text{ MHz} = 0.125\ \mu\text{s}$, ticks $= \text{OCR0} + 1 = 39 + 1 = 40 \implies 40 \times 0.125\ \mu\text{s} = \mathbf{5\ \mu\text{s}}$.
+> - **(b) Square wave on `OC0`:** two toggles per full cycle $\implies T = 2 \times 5\ \mu\text{s} = \mathbf{10\ \mu\text{s}}$, $f = 1 / 10\ \mu\text{s} = \mathbf{100\text{ kHz}}$.
 
 ## 8. Example 4: $25.6\text{ ms}$ delay in CTC mode (slides 19–20)
 
@@ -219,10 +241,15 @@ slides: lectures/lecture_09/Lecture9.pdf
 ### Slide 20 · Building `TCCR0 = 0x0D` for CTC + `/1024`
 ![[cmpe453_lecture_09_lecture9_p020.jpg]]
 
-- CTC (`WGM00=0, WGM01=1` at b3) + `clk/1024` (`CS02:00=101` at b2..0) $\implies$ `0b00001101` = **`0x0D`**.
+- At $8\text{ MHz}$ with `1:1024`, $T_{\text{clock}} = 1024 \times 0.125 = 128\ \mu\text{s}$, so $25.6\text{ ms}$ needs $25\,600 / 128 = 200$ clocks $\implies$ **`OCR0 = 199`**.
+- Bit-by-bit ATmega32 `TCCR0`: `FOC0(b7)=0`, `WGM00(b6)=0`, `COM01:00(b5:4)=00`, `WGM01(b3)=1` (CTC), `CS02:00(b2:0)=101` (`clk/1024`).
+- Combining nibbles yields `0b0000_1101` = **`0x0D`** (`0x08 | 0x05`).
 
 > [!question]- Check (slide 20): Redesign Example 4 for a **$4\text{ ms}$** delay at $\text{XTAL}=8\text{ MHz}$, CTC mode, prescaler **`1:256`**. Find $T_{\text{clock}}$, `OCR0`, and `TCCR0` (binary & hex).
-> $T_{\text{clock}}=256/8\text{ M}=\mathbf{32\ \mu\text{s}}$; $N=4000/32=125 \implies \text{OCR0}=125-1=\mathbf{124}$; `TCCR0` = `0b00001100` = **`0x0C`**.
+> - **Step 1 (timer tick):** $T_{\text{clock}} = 256 / 8\text{ MHz} = \mathbf{32\ \mu\text{s}}$.
+> - **Step 2 (CTC compare register):** $N = 4000\ \mu\text{s} / 32\ \mu\text{s} = 125$ ticks $\implies \text{OCR0} = N - 1 = 125 - 1 = \mathbf{124}$ (`0x7C`).
+> - **Step 3 (`TCCR0` bit-fields):** `FOC0 (b7) = 0`, `WGM00 (b6) = 0`, `COM01:00 (b5:4) = 00`, `WGM01 (b3) = 1` (CTC), `CS02:00 (b2:0) = 100` (`clk/256`).
+> - **Binary $\to$ hex:** `0b0000_1100` = **`0x0C`** (`0x08 | 0x04`).
 
 ## 9. Programming Timer0 as a counter and Example 5 (slides 21–24)
 
@@ -244,13 +271,16 @@ slides: lectures/lecture_09/Lecture9.pdf
 ### Slide 23 · Configuring `TCCR0 = 0x06` for falling-edge counting
 ![[cmpe453_lecture_09_lecture9_p023.jpg]]
 
-- Normal mode (`WGM00=0, WGM01=0`) + `T0` falling edge (`CS02:00=110`) $\implies$ `0b00000110` = **`0x06`**.
+- Example 5 feeds a $1\text{ Hz}$ pulse train into external pin `T0` and relies on `TOV0` overflow (`0xFF` $\to$ `0x00`), which requires **Normal mode** (`WGM00 = 0` at b6, `WGM01 = 0` at b3) rather than CTC.
+- Setting `CS02:00 = 110` (b2:0) selects the **external clock source on `T0`, clocked on falling edges** (`111` selects rising edges), bypassing the internal prescaler completely.
+- With `FOC0 = 0` and `COM01:00 = 00`, `TCCR0` evaluates to `0b0000_0110` = **`0x06`**.
 
 > [!warning] Slide typo (slide 23)
 > The red rectangle still highlights CTC (`0 1`) left over from slide 7, whereas the actual binary `00000110` (`0x06`) has `WGM01 = 0` (**Normal mode**).
 
 > [!question]- Check (slides 22–23): Change Example 5 to count **rising edges** in Normal mode. (a) Give `TCCR0` in binary and hex. (b) With a $1\text{ Hz}$ input, after how many seconds does `PORTD` first become `0x01`, and what is the max 16-bit count?
-> (a) `0b00000111` = **`0x07`**. (b) After **256 s** (256th pulse sets `TOV0`); max count is $2^{16}-1=\mathbf{65\,535}$ (`0xFFFF`).
+> - **(a) `TCCR0` bit-fields:** `FOC0 (b7) = 0`, `WGM00 (b6) = 0`, `COM01:00 (b5:4) = 00`, `WGM01 (b3) = 0` (Normal mode), and `CS02:00 (b2:0) = 111` (external `T0` **rising edge**) $\implies$ `0b0000_0111` = **`0x07`**.
+> - **(b) Rollover & max count:** At $1\text{ Hz}$ ($1\text{ pulse/s}$), `TCNT0` wraps `0xFF` $\to$ `0x00` on the **256th** rising edge, setting `TOV0 = 1` and incrementing `PORTD` to `0x01` after **$256\text{ s}$**. When `PORTD:PORTC = 0xFF:0xFF`, max count is $2^{16} - 1 = \mathbf{65\,535}$ (`0xFFFF`).
 
 ### Slide 24 · Example 5 implementation (`PORTD:PORTC` rollover)
 ![[cmpe453_lecture_09_lecture9_p024.jpg]]
@@ -261,7 +291,8 @@ slides: lectures/lecture_09/Lecture9.pdf
 > Comment `//output clock source` on `TCCR0 = 0x06;` is wrong: `0x06` selects an **external input clock** on `T0` (falling edge).
 
 > [!question]- Check (slide 24): Starting from `0x0000` on slide 24: (a) after **600** falling edges, give `PORTD` and `PORTC` in hex; (b) what happens if you delete `TIFR = 0x1 << TOV0;`?
-> (a) $600 = 2\cdot 256 + 88 \implies$ `PORTD =` **`0x02`**, `PORTC =` **`0x58`** (`0x0258`). (b) After pulse 256, `TOV0` stays `1` forever, so `do-while` exits immediately and `PORTD++` **races upward at full CPU speed**.
+> - **(a) 16-bit split:** $600 \div 256 = \mathbf{2}$ overflows with remainder $600 - 512 = \mathbf{88} = 5 \times 16 + 8 = \texttt{0x58} \implies$ `PORTD =` **`0x02`**, `PORTC =` **`0x58`** (`0x0258`).
+> - **(b) Missing flag clear:** After pulse 256, `TOV0` remains `1` forever, so `do-while` exits immediately on every loop pass and `PORTD++` **races upward at full CPU speed**.
 
 ## Key formulas and terms
 | Term | Meaning / formula |
@@ -282,16 +313,27 @@ slides: lectures/lecture_09/Lecture9.pdf
 
 ## Check yourself
 > [!question]- 1. Uno ($16\text{ MHz}$), Timer0, prescaler `1:64`, target delay **$1\text{ ms}$**. Find (a) $T_{\text{timer}}$, (b) $N$, (c) Normal-mode `TCNT0`, and (d) CTC-mode `OCR0`.
-> (a) $64/16\text{ M}=\mathbf{4\ \mu\text{s}}$; (b) $1000/4=\mathbf{250}$ ticks; (c) Normal: $256-250=\mathbf{6}$ (`0x06`); (d) CTC: $250-1=\mathbf{249}$ (`0xF9`).
+> - **(a) Tick period:** $T_{\text{timer}} = 64 / 16\text{ MHz} = \mathbf{4\ \mu\text{s}}$.
+> - **(b) Tick count:** $N = 1000\ \mu\text{s} / 4\ \mu\text{s} = \mathbf{250}$ ticks.
+> - **(c) Normal mode:** $\text{TCNT0} = 256 - 250 = \mathbf{6}$ (`0x06`).
+> - **(d) CTC mode:** $\text{OCR0} = N - 1 = 250 - 1 = \mathbf{249}$ (`0xF9`).
 
 > [!question]- 2. At $8\text{ MHz}$, can 8-bit Timer0 produce a **$50\text{ ms}$** delay in one pass? Find its max single-pass delay and give two ways to achieve $50\text{ ms}$.
 > Max prescaler `/1024` gives $128\ \mu\text{s}$/tick $\implies 256\cdot 128\ \mu\text{s} = \mathbf{32.768\text{ ms}} < 50\text{ ms}$ (**no**). Fixes: (1) loop a shorter Timer0 delay (e.g., $5\times 10\text{ ms}$), or (2) use 16-bit **Timer1**.
 
 > [!question]- 3. Decode ATmega32 `TCCR0`: (a) `0x0A`, (b) `0x04`.
-> (a) `0b00001010` $\to$ **CTC**, **`clk/8`**. (b) `0b00000100` $\to$ **Normal**, **`clk/256`**.
+> Reference layout: `TCCR0 = [FOC0(b7) WGM00(b6) COM01(b5) COM00(b4) WGM01(b3) CS02(b2) CS01(b1) CS00(b0)]`.
+> - **(a) `0x0A` = `0b0000_1010`:**
+>   - `WGM00 (b6) = 0`, `WGM01 (b3) = 1` $\implies$ **CTC mode** (`0, 1`).
+>   - `CS02:00 (b2:0) = 010` $\implies$ prescaler **`clk/8`** (`FOC0 = 0`, `COM01:00 = 00`).
+> - **(b) `0x04` = `0b0000_0100`:**
+>   - `WGM00 (b6) = 0`, `WGM01 (b3) = 0` $\implies$ **Normal mode** (`0, 0`).
+>   - `CS02:00 (b2:0) = 100` $\implies$ prescaler **`clk/256`** (`FOC0 = 0`, `COM01:00 = 00`).
 
 > [!question]- 4. At $8\text{ MHz}$ with prescaler `1:64`, Timer0 in CTC mode toggles a pin every compare match to generate a **$250\text{ Hz}$** square wave. Find half-period, ticks per toggle, and `OCR0`.
-> $T = 1/250 = 4\text{ ms} \implies T_{\text{half}} = \mathbf{2\text{ ms}}$; $T_{\text{timer}} = 8\ \mu\text{s} \implies N = 2000/8 = \mathbf{250}$; $\text{OCR0} = 250 - 1 = \mathbf{249}$.
+> - **Full period & half-period:** $T = 1 / 250\text{ Hz} = 4\text{ ms} \implies T_{\text{half}} = T / 2 = \mathbf{2\text{ ms}} = 2000\ \mu\text{s}$.
+> - **Ticks per toggle:** $T_{\text{timer}} = 64 / 8\text{ MHz} = 8\ \mu\text{s} \implies N = 2000\ \mu\text{s} / 8\ \mu\text{s} = \mathbf{250}$ ticks.
+> - **Compare register:** $\text{OCR0} = N - 1 = 250 - 1 = \mathbf{249}$ (`0xF9`).
 
 > [!question]- 5. Why can `TIFR |= (1 << TOV0);` cause a bug when Timer1 is also running?
 > `|=` reads all currently set bits in `TIFR` (e.g., `TOV1 = 1`) and writes `1` back to them, **accidentally clearing Timer1's flag**. Always use `TIFR = (1 << TOV0);` (writing `0` leaves other flags untouched).

@@ -65,10 +65,13 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 ### Slide 6 · Converting $V_{in}$ to $D_{out}$
 ![[cmpe453_lecture_7_lecture7_adc_p006.jpg]]
 
-- $D_{out}=\left\lfloor\frac{V_{in}}{\text{step size}}\right\rfloor=\left\lfloor\frac{V_{in}\cdot 2^n}{V_{ref}}\right\rfloor$, and back-conversion is $V_{in}\approx D_{out}\cdot\text{step size}$.
+- An $n$-bit ADC maps analog input $V_{in}$ into an integer code by floor-dividing by the step size: $D_{out}=\left\lfloor\frac{V_{in}}{\text{step size}}\right\rfloor=\left\lfloor\frac{V_{in}\cdot 2^n}{V_{ref}}\right\rfloor$, clamped to $0 \dots 2^n - 1$.
+- Back-converting a digital code yields $V_{in}\approx D_{out}\cdot\text{step size}$, leaving a one-sided **quantisation error** $V_{in} - D_{out}\cdot\text{step}$ strictly below 1 step ($0 \le e < \text{step}$).
 
 > [!question]- Check (slide 6): For an 8-bit ADC with $V_{ref}=2.56\text{ V}$ ($\text{step}=10\text{ mV}$), find binary `D7..D0` for (a) $V_{in}=0.85\text{ V}$ and (b) $V_{in}=1.234\text{ V}$, plus the reconstructed voltage and error for (b).
-> (a) $85=\mathbf{\texttt{01010101}}$. (b) $\lfloor 123.4\rfloor=123=\mathbf{\texttt{01111011}}$; reconstructed $123\cdot 0.01=\mathbf{1.23\text{ V}}$ ($4\text{ mV}$ quantisation error).
+> - (a) $D_{out} = \lfloor 0.85 / 0.01 \rfloor = 85 = 64 + 16 + 4 + 1 =$ **`0101 0101`** (`0x55`).
+> - (b) $D_{out} = \lfloor 1.234 / 0.01 \rfloor = \lfloor 123.4 \rfloor = 123 = 64 + 32 + 16 + 8 + 2 + 1 =$ **`0111 1011`** (`0x7B`).
+> - Reconstructed voltage $= 123\cdot 0.01\text{ V} = \mathbf{1.23\text{ V}}$; quantisation error $= 1.234 - 1.23 = \mathbf{4\text{ mV}}$ ($< 10\text{ mV}$).
 
 ## 4. Analog input pins on ATmega328P (slide 7)
 
@@ -202,10 +205,13 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 ### Slide 33 · 10-bit conversion formula and example
 ![[cmpe453_lecture_7_lecture7_adc_p033.jpg]]
 
-- $\text{ADC}=\lfloor V_{in}\cdot 1024/V_{ref}\rfloor$ (`0x000` = GND, `0x3FF` = 1023 = $V_{ref}-\text{1 step}$); inverse $V_{in}\approx\text{ADC}\cdot V_{ref}/1024$.
+- Substituting $n = 10$ ($2^{10} = 1024$) gives the ATmega328P conversion rule $\text{ADC}=\lfloor V_{in}\cdot 1024/V_{ref}\rfloor$, where `0x000` (`0`) corresponds to GND and `0x3FF` (`1023`) corresponds to $V_{ref} - \text{1 step}$.
+- Choosing $V_{ref} = 2.56\text{ V}$ yields an exact $2.5\text{ mV/step}$ ($2.56/1024$); to recover voltage in firmware, compute $V_{in}\approx\text{ADC}\cdot V_{ref}/1024$.
 
 > [!question]- Check (slide 33): (a) With $V_{ref}=2.56\text{ V}$ and $V_{in}=0.6\text{ V}$, give 10-bit `D9..D0`. (b) With $V_{ref}=5\text{ V}$ and $V_{in}=3.2\text{ V}$, give decimal/hex ADC and reconstructed voltage.
-> (a) Step $=2.5\text{ mV}$; $0.6/0.0025=240=\mathbf{\texttt{0011110000}}$. (b) $\lfloor 3.2\cdot 1024/5\rfloor=\mathbf{655}=\mathbf{\texttt{0x28F}}$; back: $655\cdot 5/1024=\mathbf{3.198\text{ V}}$.
+> - (a) Step $= 2.56 / 1024 = 2.5\text{ mV}$; $\text{ADC} = 0.6 / 0.0025 = 240 = 128 + 64 + 32 + 16 =$ **`0011110000`** (`0x0F0`).
+> - (b) $\text{ADC} = \lfloor 3.2\cdot 1024 / 5 \rfloor = \lfloor 655.36 \rfloor = \mathbf{655}$; hex: $655 = 2\times 256 + 8\times 16 + 15 =$ **`0x28F`**.
+> - Reconstructed voltage: $655\cdot 5 / 1024 = \mathbf{3.198\text{ V}}$ (error $= 2\text{ mV} < 4.88\text{ mV}$).
 
 ## 7. ADMUX: reference, channel and alignment (slides 34–35)
 
@@ -219,7 +225,10 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > Never select `AVCC` or internal `1.1 V` when an external source is wired to `AREF` (internal short). After switching reference, discard the first conversion.
 
 > [!question]- Check (slide 34): Write `ADMUX` in binary, hex, and one C line for internal $1.1\text{ V}$ reference, right-adjusted, channel `ADC2`.
-> `REFS1:0 = 11`, `ADLAR = 0`, `MUX3:0 = 0010` $\implies$ `1100 0010` = **`0xC2`**: `ADMUX = (1 << REFS1) | (1 << REFS0) | (1 << MUX1);`.
+> - Map `ADMUX` `b7..b0` `[REFS1, REFS0, ADLAR, -, MUX3, MUX2, MUX1, MUX0]`:
+>   - `REFS1:0 = 11` (internal 1.1 V), `ADLAR = 0` (right-adjusted), `b4 = 0`, `MUX3:0 = 0010` (`ADC2`).
+>   - Binary: **`1100 0010`** $\to$ hex: **`0xC2`**.
+> - C line: `ADMUX = (1 << REFS1) | (1 << REFS0) | (1 << MUX1);`.
 
 ### Slide 35 · Channel select (`MUX3:0`) and alignment (`ADLAR`)
 ![[cmpe453_lecture_7_lecture7_adc_p035.jpg]]
@@ -232,7 +241,12 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > `ADC6` (`0110`) and `ADC7` exist only on 32-pin SMD packages; the 28-pin Uno chip has only `ADC0`–`ADC5`.
 
 > [!question]- Check (slide 35): (a) Give `ADMUX` in hex for `AVCC`, left-adjusted, `ADC5`; decode `ADMUX = 0x43`. (b) For 10-bit result `0x2D7` (727), give `ADCH` and `ADCL` under `ADLAR = 0` and `ADLAR = 1`.
-> (a) `0110 0101` = **`0x65`**. `0x43` = `0100 0011` $\to$ `AVCC`, right-adjusted, **`ADC3`** (`PC3`/`A3`). (b) `0x2D7` = `10 1101 0111`. `ADLAR=0`: `ADCH=0x02`, `ADCL=0xD7`. `ADLAR=1`: `ADCH=0xB5` (181 = $727\gg 2$), `ADCL=0xC0`.
+> - (a) `ADMUX` `b7..b0` `[REFS1, REFS0, ADLAR, -, MUX3..0]`:
+>   - `AVCC` (`01`), `ADLAR=1`, `ADC5` (`0101`) $\to$ `[0, 1, 1, 0, 0, 1, 0, 1]` = `0110 0101` = **`0x65`**.
+>   - `0x43` = `0100 0011` $\to$ `REFS1:0=01` (`AVCC`), `ADLAR=0` (right-adjusted), `MUX3:0=0011` (**`ADC3`** = `PC3`/`A3`).
+> - (b) 10-bit `0x2D7` = `10 1101 0111` (`D9..D0`):
+>   - **`ADLAR = 0`** (right): `ADCH = 0000 0010` = **`0x02`**, `ADCL = 1101 0111` = **`0xD7`**.
+>   - **`ADLAR = 1`** (left, shift up by 6 into 16 bits): `ADCH = 1011 0101` = **`0xB5`** ($181 = 727 \gg 2$), `ADCL = 1100 0000` = **`0xC0`**.
 
 ## 8. ADC data registers and read order (slide 36)
 
@@ -244,7 +258,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - In avr-gcc, `uint16_t v = ADC;` reads `ADCL` then `ADCH` automatically. Under `ADLAR = 1`, reading **only `ADCH`** is valid (8-bit mode).
 
 > [!question]- Check (slide 36): (a) With `ADLAR = 0`, `ADCL = 0x9C` and `ADCH = 0x01`: find the 10-bit value and $V_{in}$ ($V_{ref}=5\text{ V}$). (b) What breaks if a loop reads only `ADCL` and never `ADCH`?
-> (a) `0x19C` = **412** $\implies V_{in}\approx 412\cdot 5/1024=\mathbf{2.01\text{ V}}$. (b) The first `ADCL` read locks the data registers forever because `ADCH` never unlocks them, so all subsequent reads return the same stale value (and lose bits 9–8).
+> - (a) Combine `(ADCH << 8) | ADCL` = `0x019C` = $1\times 256 + 9\times 16 + 12 =$ **412** $\implies V_{in} \approx 412\cdot 5 / 1024 = \mathbf{2.012\text{ V}}$.
+> - (b) Reading `ADCL` locks both data registers until `ADCH` is read; skipping `ADCH` keeps them locked permanently, so every subsequent read returns the same stale low byte (and discards bits 9–8).
 
 ## 9. ADCSRA: clock prescaler and control bits (slides 37–38)
 
@@ -259,7 +274,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > In the left table, the **8 MHz** block is off by $2\times$: correct values are `/16` = $500\text{ kHz}$, `/32` = $250\text{ kHz}$, `/64` = $125\text{ kHz}$, `/128` = $62.5\text{ kHz}$ (only `/64` and `/128` fit 50–200 kHz). Also note out-of-spec entries like `16 MHz / 64 = 250 kHz`.
 
 > [!question]- Check (slide 37): For $f_{CPU}=20\text{ MHz}$, find the valid prescaler(s), `ADPS2:0`, $f_{ADC}$, and the normal and first conversion times.
-> Allowed factor $\in[20\text{ M}/200\text{ k}, 20\text{ M}/50\text{ k}]=[100, 400] \implies$ only **`/128`** (`ADPS2:0 = 111`), $f_{ADC}=\mathbf{156.25\text{ kHz}}$ ($6.4\ \mu\text{s}$/cycle). Normal: $13\cdot 6.4=\mathbf{83.2\ \mu\text{s}}$; first: $25\cdot 6.4=\mathbf{160\ \mu\text{s}}$.
+> - Allowed divider range: $[20\text{ MHz}/200\text{ kHz},\ 20\text{ MHz}/50\text{ kHz}] = [100,\ 400] \implies$ only **`/128`** (`ADPS2:0 = 111`) fits.
+> - ADC clock: $f_{ADC} = 20\text{ MHz} / 128 = \mathbf{156.25\text{ kHz}} \implies T_{ADC} = 1 / 156\,250 = 6.4\ \mu\text{s}$.
+> - Normal conversion (13 clocks): $13\cdot 6.4\ \mu\text{s} = \mathbf{83.2\ \mu\text{s}}$; first conversion (25 clocks): $25\cdot 6.4\ \mu\text{s} = \mathbf{160\ \mu\text{s}}$.
 
 ### Slide 38 · `ADCSRA` control and status bits
 ![[cmpe453_lecture_7_lecture7_adc_p038.jpg]]
@@ -269,7 +286,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - `ADATE = 1` enables auto-triggering; `ADIF` is set by hardware on completion (cleared by ISR entry or writing `1` to `ADIF`); `ADIE = 1` enables `ADC_vect`.
 
 > [!question]- Check (slide 38): `ADCSRA = 0xC7`. Decode every bit, state what the ADC is doing right now, and give `ADCSRA` in hex once the conversion finishes (polling, no ISR).
-> `0xC7` = `1100 0111`: `ADEN=1`, `ADSC=1` (converting now), `ADATE=0`, `ADIF=0`, `ADIE=0`, `ADPS2:0=111` (`/128`). On completion hardware clears `ADSC` and sets `ADIF` $\to$ `1001 0111` = **`0x97`**.
+> - `0xC7` = `1100 0111` mapped onto `b7..b0` `[ADEN, ADSC, ADATE, ADIF, ADIE, ADPS2, ADPS1, ADPS0]`:
+>   `ADEN = 1` (enabled), `ADSC = 1` (**conversion in progress**), `ADATE = 0`, `ADIF = 0`, `ADIE = 0`, `ADPS2:0 = 111` (`/128`).
+> - When conversion finishes (no ISR): hardware clears `ADSC` (b6 $\to 0$) and sets `ADIF` (b4 $\to 1$) $\implies$ `[1, 0, 0, 1, 0, 1, 1, 1]` = `1001 0111` = **`0x97`**.
 
 ## 10. ADC initialization checklist (slide 39)
 
@@ -283,7 +302,11 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > Step I claims the prescaler defaults to "disabled i.e. no conversion." The prescaler cannot be disabled: `ADPS2:0 = 000` is `/2` ($8\text{ MHz}$ at $16\text{ MHz}$). Conversions do not run after reset because **`ADEN = 0`**.
 
 > [!question]- Check (slide 39): Give hex values of `ADMUX` and `ADCSRA` for internal $1.1\text{ V}$ reference, `ADC1`, right-adjusted, single conversion, no interrupt, $16\text{ MHz}$ board, enabled but idle. Which C line starts a conversion without turning the ADC off?
-> `ADMUX` = `1100 0001` = **`0xC1`**; `ADCSRA` = `1000 0111` = **`0x87`**. Start with `ADCSRA |= (1 << ADSC);` (using `=` would clear `ADEN` and `ADPS2:0`).
+> - **`ADMUX`** `b7..b0` `[REFS1, REFS0, ADLAR, -, MUX3, MUX2, MUX1, MUX0]`:
+>   `[1, 1, 0, 0, 0, 0, 0, 1]` (`REFS1:0=11` 1.1 V, `ADLAR=0`, `MUX3:0=0001` `ADC1`) = `1100 0001` = **`0xC1`**.
+> - **`ADCSRA`** `b7..b0` `[ADEN, ADSC, ADATE, ADIF, ADIE, ADPS2, ADPS1, ADPS0]`:
+>   `[1, 0, 0, 0, 0, 1, 1, 1]` (`ADEN=1`, `ADSC=0` idle, `ADATE=0`, `ADIE=0`, `ADPS2:0=111` `/128` for 16 MHz) = `1000 0111` = **`0x87`**.
+> - Start line: `ADCSRA |= (1 << ADSC);` (using `=` would clear `ADEN` and `ADPS2:0`).
 
 ## 11. Example 1: potentiometer and 8-LED bar (slides 40–41)
 
@@ -294,12 +317,16 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - Extracting the top 3 MSBs (`adcValue >> 7`, equivalent to $\lfloor\text{ADC}/128\rfloor$) maps $0\text{–}1023$ into $0\text{–}7$ ($5/8=0.625\text{ V}$ per band).
 
 > [!question]- Check (slide 40): With $V_{ref}=5\text{ V}$ and $V_{in}=2.0\text{ V}$, compute the 10-bit ADC code, `adcValue >> 7`, and how many LEDs light up under `for (i = 0; i <= ledValue; i++)`.
-> $\text{ADC}=\lfloor 2.0\cdot 1024/5\rfloor=\mathbf{409}$ (`0110011001`); `409 >> 7` = **3** (`011`); `i = 0,1,2,3` lights **4 LEDs** (`PD0`–`PD3`).
+> - 10-bit code: $\text{ADC} = \lfloor 2.0\cdot 1024 / 5 \rfloor = \lfloor 409.6 \rfloor = \mathbf{409}$ (`0110011001`).
+> - Top 3 bits: `409 >> 7` = `011` = **`3`** (also $\lfloor 409/128 \rfloor = 3$).
+> - Loop `i = 0, 1, 2, 3` sets bits `0..3` $\implies$ **4 LEDs** light (`PD0`–`PD3`).
 
 ### Slide 41 · Single-conversion bar-graph code
 ![[cmpe453_lecture_7_lecture7_adc_p041.jpg]]
 
-- `initADC0()` sets `REFS0` (`AVCC`), prescaler, and `ADEN` (leaving default channel `ADC0`); main loop triggers `ADSC`, waits with `loop_until_bit_is_clear(ADCSRA, ADSC)`, reads `ADC`, and fills `PORTD`.
+- **`initADC0()`** sets `ADMUX |= (1 << REFS0)` (`AVCC` reference, keeping default `ADC0`), `ADCSRA |= (1 << ADPS2)` (`/16` prescaler), and `ADCSRA |= (1 << ADEN)` to power on the ADC; `main()` sets `LED_DDR = 0xff` (`DDRD`).
+- Inside `while (1)`, each pass triggers `ADCSRA |= (1 << ADSC)`, polls `loop_until_bit_is_clear(ADCSRA, ADSC)`, reads 16-bit `adcValue = ADC`, and scales 10 bits down to 3 bits via `ledValue = (adcValue >> 7)` (`0..7`).
+- Finally, `LED_PORT = 0;` clears the bar, `for (i = 0; i <= ledValue; i++) LED_PORT |= (1 << i);` builds the contiguous LED mask, and `_delay_ms(50)` paces updates at ~20 Hz.
 
 > [!warning] Problems in the slide program (slide 41)
 > - **Wrong prescaler for 16 MHz Uno:** `(1 << ADPS2)` is `/16` ($62.5\text{ kHz}$ on Williams' 1 MHz chip, but **$1\text{ MHz}$** on 16 MHz Uno—$5\times$ over spec). Fix: `ADCSRA |= (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);` (`/128` = $125\text{ kHz}$).
@@ -322,8 +349,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 ### Slide 43 · Two-channel polling loop
 ![[cmpe453_lecture_7_lecture7_adc_p043.jpg]]
 
-- Reading the threshold *inside* `while (1)` makes pot adjustments take effect immediately.
-- Each pass runs two sequential conversions ($2\times 104=208\ \mu\text{s}$ at $125\text{ kHz}$).
+- **Setup once**: initialize the ADC and configure Port D as LED outputs; then inside `while (1)`, sequentially read `Threshold` from the potentiometer channel (`ADC3`/`PC3`) and `sensor_value` from the LDR channel (`ADC0`/`PC0`).
+- Sampling the potentiometer *inside* the loop ensures manual knob adjustments take effect immediately; comparing `sensor_value < Threshold` turns all Port D LEDs on in the dark and off in bright light ($2\times 104 = 208\ \mu\text{s}$ per pass at $125\text{ kHz}$).
 
 > [!question]- Check (slide 43): Why must the threshold be sampled inside `while (1)` rather than once in init, and how long do the two conversions take per loop iteration at $f_{ADC}=125\text{ kHz}$ (after the first conversion)?
 > Sampling inside the loop tracks live pot turns; reading once would freeze the threshold until reset. Two normal conversions take $2\times 13\times 8\ \mu\text{s}=\mathbf{208\ \mu\text{s}}$.
@@ -355,7 +382,8 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 ### Slide 46 · Light-sensor serial plotter setup
 ![[cmpe453_lecture_7_lecture7_adc_p046.jpg]]
 
-- Streams continuous 8-bit LDR readings from the AVR over USART to a laptop Python script for live plotting.
+- Connects an LDR voltage divider to `ADC0` (`PC0`/`A0`), runs the ATmega328P ADC in continuous **free-running 8-bit** mode (`ADLAR = 1`), and streams raw `ADCH` bytes over USART/USB-serial to a host PC.
+- A companion Python script reads the incoming raw byte stream from the serial port and renders a real-time scrolling light-intensity waveform.
 
 ### Slide 47 · Free-running acquisition flow
 ![[cmpe453_lecture_7_lecture7_adc_p047.jpg]]
@@ -372,12 +400,16 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 - `ADCSRB` resets to `0x00` (`ADTS2:0 = 000`), so free-running works even without writing `ADCSRB`; clearing `ADTS2:0` explicitly is safer if `ADCSRB` was modified earlier.
 
 > [!question]- Check (slide 48): Give `ADMUX` and `ADCSRA` in hex immediately after `initFreerunningADC()` runs, and name the active ADC channel.
-> `ADMUX` = `0110 0000` = **`0x60`** (`AVCC`, `ADLAR=1`, **`ADC0`**). `ADCSRA` = `1110 0011` = **`0xE3`** (`ADEN`, `ADSC`, `ADATE`, `/8`).
+> - **`ADMUX`** `b7..b0` `[REFS1, REFS0, ADLAR, -, MUX3, MUX2, MUX1, MUX0]`:
+>   - `REFS0 = 1` (`AVCC`), `ADLAR = 1` (left-adjusted), `MUX3:0 = 0000` (default **`ADC0`**) $\to$ `[0, 1, 1, 0, 0, 0, 0, 0]` = `0110 0000` = **`0x60`**.
+> - **`ADCSRA`** `b7..b0` `[ADEN, ADSC, ADATE, ADIF, ADIE, ADPS2, ADPS1, ADPS0]`:
+>   - `ADEN = 1`, `ADSC = 1` (starts continuous conversions), `ADATE = 1` (auto-trigger), `ADIF = 0`, `ADIE = 0`, `ADPS1:0 = 11` (`/8`) $\to$ `[1, 1, 1, 0, 0, 0, 1, 1]` = `1110 0011` = **`0xE3`**.
 
 ### Slide 49 · Main loop and raw-byte transmission
 ![[cmpe453_lecture_7_lecture7_adc_p049.jpg]]
 
-- Reading only `ADCH` is allowed when `ADLAR = 1`; 8-bit voltage reconstruction is $V_{in}\approx\text{ADCH}\cdot 5/256$ ($\text{step}=19.53\text{ mV}$).
+- `main()` runs `initUSART()` and `initFreerunningADC()` once, then loops `transmitByte(ADCH); _delay_ms(SAMPLE_DELAY);` (`200 ms`, 5 samples/s) without ever touching `ADSC` again.
+- Reading **`ADCH` alone** is legal only because `ADLAR = 1` puts the top 8 bits `D9:D2` in `ADCH` and never locks `ADCL`; reconstructing voltage uses $V_{in}\approx\text{ADCH}\cdot 5/256$ ($\text{step} = 19.53\text{ mV}$).
 
 > [!warning] Problems in the slide program (slides 48–49)
 > - **Prescaler `/8`** gives $2\text{ MHz}$ on a 16 MHz Uno (use `/128`).
@@ -385,7 +417,9 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 > - For exact sample intervals, a timer trigger (`ADTS2:0 = 011`) beats free-running + `_delay_ms()`.
 
 > [!question]- Check (slide 49): The laptop receives byte `0xB4` ($V_{ref}=5\text{ V}$). Find $V_{in}$, the possible 10-bit ADC codes behind it, and what goes wrong if `ADLAR = 0` while still sending `ADCH`.
-> `0xB4` = 180 $\implies V_{in}\approx 180\cdot 5/256=\mathbf{3.52\text{ V}}$. Lost `D1:D0` give 10-bit range **$720\text{–}723$** ($180\cdot 4 + \{0..3\}$). With `ADLAR = 0`, `ADCH` holds only `D9:D8` ($0\text{–}3$), collapsing the plot to 4 levels.
+> - Convert `0xB4` = $11\times 16 + 4 = 180 \implies V_{in} \approx 180\cdot 5 / 256 = \mathbf{3.516\text{ V}}$.
+> - Since `ADCH` holds `D9:D2` (`ADLAR = 1`), the two discarded LSBs `D1:D0` $\in \{0, 1, 2, 3\}$ span 10-bit codes $180\times 4 + \{0..3\} =$ **`720–723`**.
+> - With `ADLAR = 0`, `ADCH` holds only `D9:D8` (`0..3`), collapsing the plotted waveform to just 4 coarse levels.
 
 ## Key formulas and terms
 | Term | Meaning / formula |
@@ -409,22 +443,34 @@ slides: lectures/lecture_7/Lecture7-ADC.pdf
 
 ## Check yourself
 > [!question]- 1. With internal $V_{ref}=1.1\text{ V}$, compute the step size, the 10-bit code for $0.4\text{ V}$, and the reconstructed voltage.
-> Step $=1.1/1024=\mathbf{1.074\text{ mV}}$; $\text{ADC}=\lfloor 0.4\cdot 1024/1.1\rfloor=\mathbf{372}$; back: $372\cdot 1.1/1024=\mathbf{0.3996\text{ V}}$.
+> - Step size $= V_{ref} / 2^{10} = 1.1 / 1024 = \mathbf{1.074\text{ mV}}$.
+> - 10-bit code: $\text{ADC} = \lfloor 0.4 \cdot 1024 / 1.1 \rfloor = \lfloor 372.36 \rfloor = \mathbf{372}$ (`0x174`).
+> - Reconstructed voltage: $372 \cdot 1.1 / 1024 = \mathbf{0.3996\text{ V}}$ (quantisation error $= 0.39\text{ mV} < 1.074\text{ mV}$).
 
 > [!question]- 2. Convert $V_{in}=13.5\text{ V}$ with a 4-bit SAR ADC ($\text{step}=1\text{ V}$), showing all 4 comparisons.
-> `1000` ($8<13.5$, keep 1) $\to$ `1100` ($12<13.5$, keep 1) $\to$ `1110` ($14>13.5$, clear 0) $\to$ `1101` ($13<13.5$, keep 1). Result **`1101`** = **13**, error $0.5\text{ V}$.
+> - **Bit 3** (`1000`, $V_{DAC} = 8\text{ V}$): $13.5 > 8 \implies$ keep `1`.
+> - **Bit 2** (`1100`, $V_{DAC} = 12\text{ V}$): $13.5 > 12 \implies$ keep `1`.
+> - **Bit 1** (`1110`, $V_{DAC} = 14\text{ V}$): $13.5 < 14 \implies$ clear to `0`.
+> - **Bit 0** (`1101`, $V_{DAC} = 13\text{ V}$): $13.5 > 13 \implies$ keep `1`.
+> - Final code: **`1101`** = **13** ($13\text{ V}$), quantisation error $= 13.5 - 13 = \mathbf{0.5\text{ V}}$.
 
 > [!question]- 3. On a 16 MHz Uno, which prescaler is valid, what are `ADPS2:0`, and how long do the first and subsequent conversions take?
-> Only **`/128`** (`ADPS2:0 = 111`) keeps $f_{ADC}=125\text{ kHz}\in[50,200]\text{ kHz}$ ($8\ \mu\text{s}$/clk). First: $25\cdot 8=\mathbf{200\ \mu\text{s}}$; normal: $13\cdot 8=\mathbf{104\ \mu\text{s}}$.
+> - Allowed divider range for $50\text{–}200\text{ kHz}$: $[16\text{ MHz}/200\text{ kHz},\ 16\text{ MHz}/50\text{ kHz}] = [80,\ 320] \implies$ only **`/128`** (`ADPS2:0 = 111`) fits.
+> - $f_{ADC} = 16\text{ MHz} / 128 = 125\text{ kHz} \implies T_{ADC} = 8\ \mu\text{s}$.
+> - First conversion (25 ADC clocks): $25 \cdot 8\ \mu\text{s} = \mathbf{200\ \mu\text{s}}$; normal conversion (13 ADC clocks): $13 \cdot 8\ \mu\text{s} = \mathbf{104\ \mu\text{s}}$.
 
 > [!question]- 4. Give `ADMUX` in hex for `AVCC`, left-adjusted, `ADC4`, and name the Uno pin and peripheral conflict.
-> `0110 0100` = **`0x64`**. Pin **`A4`** (`PC4`), which shares I2C `SDA`.
+> - Map `ADMUX` `b7..b0` `[REFS1, REFS0, ADLAR, -, MUX3, MUX2, MUX1, MUX0]`:
+>   - `REFS1:0 = 01` (`AVCC`), `ADLAR = 1` (left-adjusted), `b4 = 0`, `MUX3:0 = 0100` (`ADC4`).
+>   - Binary: `[0, 1, 1, 0, 0, 1, 0, 0]` = `0110 0100` $\to$ hex: **`0x64`**.
+> - Pin: Uno **`A4`** (`PC4`), which conflicts with I2C **`SDA`** when TWI is active.
 
 > [!question]- 5. Why must `ADCL` be read before `ADCH`, and when is reading a single byte valid?
 > Reading `ADCL` locks the 16-bit pair until `ADCH` is read, preventing byte tearing across conversions. Only reading `ADCH` alone with `ADLAR = 1` (8-bit mode) is valid; reading only `ADCL` permanently locks updates.
 
 > [!question]- 6. A $10\text{ mV/°C}$ sensor outputs $0.275\text{ V}$ at $27.5\text{ °C}$. Compare the ADC code, reconstructed temperature, and step in °C for $V_{ref}=1.1\text{ V}$ vs $5\text{ V}$.
-> $1.1\text{ V}$: code **256** $\to 27.5\text{ °C}$, step $1.074\text{ mV}\approx \mathbf{0.11\text{ °C}}$. $5\text{ V}$: code **56** $\to 27.3\text{ °C}$, step $4.88\text{ mV}\approx \mathbf{0.49\text{ °C}}$ ($4.5\times$ coarser).
+> - **$V_{ref} = 1.1\text{ V}$**: step $= 1.1/1024 = 1.074\text{ mV}$ ($\mathbf{0.11\text{ °C/step}}$); $\text{ADC} = \lfloor 0.275\cdot 1024/1.1 \rfloor = \mathbf{256}$; back: $256\cdot 1.074\text{ mV} = 0.275\text{ V} \to \mathbf{27.5\text{ °C}}$.
+> - **$V_{ref} = 5\text{ V}$**: step $= 5/1024 = 4.883\text{ mV}$ ($\mathbf{0.49\text{ °C/step}}$, $4.5\times$ coarser); $\text{ADC} = \lfloor 0.275\cdot 1024/5 \rfloor = \mathbf{56}$; back: $56\cdot 4.883\text{ mV} = 0.2734\text{ V} \to \mathbf{27.3\text{ °C}}$.
 
 ## Links
 - Course index: [[README|CMPE453 Home]]

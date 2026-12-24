@@ -28,7 +28,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 ### Slide 3 · Duty cycle and average voltage
 ![[cmpe453_lecture_10_lecture10_p003.jpg]]
 
-- Fractional duty cycle $D = T_{\text{on}} / (T_{\text{on}} + T_{\text{off}}) = T_{\text{on}} / T_{\text{total}} \in [0, 1]$ sets the average voltage $V_{\text{out}} = D \times V_{\text{in}}$.
+- PWM switches the pin between `0 V` and $V_{\text{in}}$ (`5 V`) faster than the load can follow, delivering a **time-averaged DC voltage** over each period $T_{\text{total}} = T_{\text{on}} + T_{\text{off}}$.
+- Fractional **duty cycle** is $D = T_{\text{on}} / (T_{\text{on}} + T_{\text{off}}) = T_{\text{on}} / T_{\text{total}} \in [0, 1]$ ($100D\%$ as a percentage).
+- Average output scales linearly: **$V_{\text{out}} = D \times V_{\text{in}}$** (`0 V` at $D = 0$ up to $V_{\text{in}}$ at $D = 1$).
 
 > [!warning] Watch out
 > Slide 3 defines `Duty_Cycle = [ON_time / (ON_time + OFF_time)] * 100` (a **percentage**, e.g. `40`) and then writes `Output_Voltage = Duty_Cycle * Input_Voltage`. Always plug the **fractional** $D \in [0, 1]$ into $V_{\text{out}} = D \times V_{\text{in}}$ (e.g. $0.40 \times 5\ \text{V} = 2.0\ \text{V}$, never $40 \times 5 = 200\ \text{V}$).
@@ -113,10 +115,14 @@ slides: lectures/lecture_10/Lecture10.pdf
 ### Slide 11 · Dual-channel compare trace on Timer2
 ![[cmpe453_lecture_10_lecture10_p011.jpg]]
 
-- As `TCNT2` sweeps `0..255`, `OCR2A = 100` fires Channel A first and `OCR2B = 200` fires Channel B later in the same cycle; both reset together at overflow.
+- One shared 8-bit **`TCNT2`** sweeps `0..255` against **two parallel comparators**: `OCR2A = 100` (`OC2A`/`PB3`) and `OCR2B = 200` (`OC2B`/`PD3`).
+- **Cycle trace:** `50` $\to$ no match; **`100`** $\to$ Compare A matches (clears `OC2A` while `OC2B` stays HIGH); `150` $\to$ no match; **`200`** $\to$ Compare B matches (clears `OC2B`); **`255`** $\to$ end-of-counting, both reset together on wrap.
+- Sharing `TCNT2` locks `OC2A` and `OC2B` to the **same frequency** with independent duty cycles (~$39.5\%$ vs. ~$78.5\%$).
 
 > [!question]- Check (slide 11): For non-inverting Fast PWM (`TOP = 255`) with `OCR2A = 100` and `OCR2B = 200`, compute the exact duty cycle of `OC2A` and `OC2B`.
-> With 256 counts (`0..255`), $D_A = (100 + 1) / 256 = \mathbf{39.45\%}$ and $D_B = (200 + 1) / 256 = \mathbf{78.52\%}$.
+> Total ticks per Fast PWM period $= \text{TOP} + 1 = 255 + 1 = 256$ (`0..255`), and non-inverting duty cycle is $D = (\text{OCR2x} + 1) / 256$:
+> - **`OC2A`:** $D_A = (100 + 1) / 256 = 101 / 256 = \mathbf{39.45\%}$.
+> - **`OC2B`:** $D_B = (200 + 1) / 256 = 201 / 256 = \mathbf{78.52\%}$.
 
 ## 5. Fast PWM mode (slide 12)
 
@@ -129,7 +135,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 - Why `+ 1`? Wrapping `TOP` $\to 0$ takes one extra tick (`TOP = 255` $\implies 256$ ticks). Note the **1-tick spike**: `OCRnx = 0` gives $1 / 256 \approx 0.39\%$, not true 0%. Highest frequency makes Fast PWM best for **LEDs, DACs, and power regulation**.
 
 > [!question]- Check (slide 12): At $f_{\text{clk}} = 16\ \text{MHz}$ with Timer0 in Fast PWM and prescaler $N = 64$, calculate $f_{\text{PWM}}$ for (a) fixed `TOP = 255` and (b) variable `TOP = 249`.
-> (a) $\frac{16\,000\,000}{64 \times 256} = \mathbf{976.56\ \text{Hz}}$. (b) $\frac{16\,000\,000}{64 \times 250} = \mathbf{1000\ \text{Hz}}$ (exact 1 kHz).
+> Using $f_{\text{PWM, Fast}} = f_{\text{clk}} / [N \times (1 + \text{TOP})]$:
+> - **(a) Fixed `TOP = 255`** ($1 + \text{TOP} = 256$): $f_{\text{PWM}} = \dfrac{16\,000\,000}{64 \times 256} = \dfrac{16\,000\,000}{16\,384} = \mathbf{976.56\ \text{Hz}}$.
+> - **(b) Variable `TOP = 249`** ($1 + \text{TOP} = 250$): $f_{\text{PWM}} = \dfrac{16\,000\,000}{64 \times 250} = \dfrac{16\,000\,000}{16\,000} = \mathbf{1000\ \text{Hz}}$ (exact $1\ \text{kHz}$).
 
 ## 6. Phase Correct and Phase and Frequency Correct PWM (slides 13-14)
 
@@ -190,7 +198,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 - In PWM modes, `COM0x1:0 = 00` disconnects the pin, `10` selects **non-inverting**, and `11` selects **inverting** (`01` on `OC0A` with `WGM02 = 1` toggles at 50% duty; reserved on `OC0B`).
 
 > [!question]- Check (slide 17): Find the binary and hex value of `TCCR0A` for Fast PWM Mode 3 (`TOP = 0xFF`) with `OC0A` **non-inverting** and `OC0B` **inverting**.
-> `COM0A1:0 = 10`, `COM0B1:0 = 11`, unused `00`, `WGM01:0 = 11` $\implies$ `0b10110011` = **`0xB3`**.
+> Bit-field assembly (`TCCR0A = [COM0A1:0(7:6) COM0B1:0(5:4) --(3:2) WGM01:0(1:0)]`):
+> - `[7:6] COM0A1:0 = 10` (non-inverting), `[5:4] COM0B1:0 = 11` (inverting), `[3:2] = 00` (unused), `[1:0] WGM01:0 = 11` (Mode 3 Fast PWM).
+> - Nibbles: `1011` = `B`, `0011` = `3` $\implies$ `0b1011_0011` = **`0xB3`**.
 
 ### Slide 18 · `TCCR0B` (`WGM02`, `CS02:00`, and WGM table)
 ![[cmpe453_lecture_10_lecture10_p018.jpg]]
@@ -202,7 +212,9 @@ slides: lectures/lecture_10/Lecture10.pdf
 > Slide 18's table mislabels **Mode 5** (`WGM02:0 = 101`) as *"Fast PWM, Phase Corrected"*. Per the ATmega328P datasheet, Mode 5 is **PWM, Phase Correct** with variable `TOP = OCR0A` (not Fast PWM).
 
 > [!question]- Check (slide 18): Assuming `FOC0A = FOC0B = 0`, write the binary and hex value of `TCCR0B` for **Mode 7** (`Fast PWM, TOP = OCR0A`) with prescaler **`/64`**.
-> `WGM02 = 1` (bit 3) and `CS02:00 = 011` (bits 2:0) $\implies$ `0b00001011` = **`0x0B`**.
+> Bit-field assembly (`TCCR0B = [FOC0A/B(7:6) --(5:4) WGM02(3) CS02:00(2:0)]`):
+> - `[7:4] = 0000`, `[3] WGM02 = 1` (Mode 7: `WGM02:0 = 111`), `[2:0] CS02:00 = 011` (`/64`).
+> - Nibbles: `0000` = `0`, `1011` = `B` $\implies$ `0b0000_1011` = **`0x0B`**.
 
 ### Slide 19 · `TIFR0`, `TCNT0`, `OCR0A`, and `OCR0B`
 ![[cmpe453_lecture_10_lecture10_p019.jpg]]
@@ -227,7 +239,11 @@ slides: lectures/lecture_10/Lecture10.pdf
 > 3. **Exact duty cycle:** `OCR0A = 128` gives $(128 + 1) / 256 = 50.39\%$; exact $50.00\%$ requires `OCR0A = 127`.
 
 > [!question]- Check (slide 20): Rewrite the slide 20 setup (`16 MHz`) for **inverting Fast PWM (`TOP = 0xFF`)** on **`OC0B` (`PD5`)** with prescaler **`64`** and exact **25% HIGH** duty cycle. State `DDRD`, `OCR0B`, `TCCR0A`, `TCCR0B`, and $f_{\text{PWM}}$.
-> `DDRD |= (1 << DDD5);`, `OCR0B = 191;` (since $(255 - 191) / 256 = 64 / 256 = 25\%$), `TCCR0A = 0x33;` (`COM0B1:0 = 11`, `WGM01:0 = 11`), `TCCR0B = 0x03;` (`/64`), giving $f_{\text{PWM}} = 16\ \text{MHz} / (64 \times 256) = \mathbf{976.56\ \text{Hz}}$.
+> - **Pin direction:** `DDRD |= (1 << DDD5);` (`OC0B` = `PD5`).
+> - **Inverting `OCR0B`:** $D_{\text{inv}} = (\text{TOP} - \text{OCR0B}) / (\text{TOP} + 1) = 0.25 \implies (255 - \text{OCR0B}) / 256 = 64 / 256 \implies$ **`OCR0B = 191;`** (`0xBF`).
+> - **`TCCR0A`:** `[7:6] COM0A1:0 = 00`, `[5:4] COM0B1:0 = 11` (inverting), `[3:2] = 00`, `[1:0] WGM01:0 = 11` $\implies$ `0b0011_0011` = **`0x33`**.
+> - **`TCCR0B`:** `[7:3] = 00000` (`WGM02 = 0`), `[2:0] CS02:00 = 011` (`/64`) $\implies$ `0b0000_0011` = **`0x03`**.
+> - **Frequency:** $f_{\text{PWM}} = 16\,000\,000 / (64 \times 256) = \mathbf{976.56\ \text{Hz}}$.
 
 ## 10. Timing diagrams: Fast PWM vs Phase Correct PWM (slide 21, L10.1)
 
@@ -258,13 +274,18 @@ slides: lectures/lecture_10/Lecture10.pdf
 > (a) Fast: $16\,000\,000 / (256 \times 256) = \mathbf{244.14\ \text{Hz}}$. (b) Phase Correct: $16\,000\,000 / (2 \times 256 \times 255) = \mathbf{122.55\ \text{Hz}}$. Fast counts $255 + 1 = 256$ ticks while Phase Correct visits `0` and `255` once per up-down triangle ($2 \times 255 = 510$ ticks).
 
 > [!question]- 2. Design an **exact $10\ \text{kHz}$**, **30% duty** non-inverting Fast PWM on Timer0 (`16 MHz`, $N = 8$). Specify the mode (`0..7`), `OCR0A`, output pin, and `OCR0B`.
-> **Mode 7** (`WGM02:0 = 111`, variable `TOP = OCR0A`). $1 + \text{TOP} = 16\ \text{MHz} / (8 \times 10\ \text{kHz}) = 200 \implies$ **`OCR0A = 199`**. Output on **`OC0B` (`PD5`)** with $0.30 \times 200 = 60$ HIGH ticks $\implies$ **`OCR0B = 59`**.
+> - **Mode:** **Mode 7** (`WGM02:0 = 111`, Fast PWM with variable `TOP = OCR0A`).
+> - **`OCR0A` (sets period):** $1 + \text{TOP} = f_{\text{clk}} / (N \times f_{\text{PWM}}) = 16\,000\,000 / (8 \times 10\,000) = 200$ ticks $\implies$ **`OCR0A = 200 - 1 = 199`**.
+> - **Output pin & `OCR0B`:** Since `OCR0A` defines `TOP`, output variable duty on **`OC0B` (`PD5`)**. Need $0.30 \times 200 = 60$ HIGH ticks $\implies \text{OCR0B} + 1 = 60 \implies$ **`OCR0B = 59`**.
 
 > [!question]- 3. Why does non-inverting Fast PWM with `OCR0A = 0` leave an LED dimly glowing, and how does Phase Correct PWM solve it without disconnecting the pin?
 > Fast PWM sets `OC0A` HIGH at `BOTTOM` and clears it one clock after `TCNT0 == 0`, creating a **1-tick spike** ($D = 1 / 256 \approx 0.39\%$). Phase Correct PWM has $D = \text{OCR0A} / \text{TOP} = 0 / 255 = \mathbf{0\%}$ with no glitch.
 
 > [!question]- 4. Drive `OC0A` at 20% duty and `OC0B` at 80% duty simultaneously at $\approx 977\ \text{Hz}$ (`16 MHz`, non-inverting Fast PWM, `TOP = 255`). Give `DDRD` bits, `TCCR0A`, `TCCR0B`, `OCR0A`, and `OCR0B`.
-> `DDRD |= (1 << DDD6) | (1 << DDD5);`, `TCCR0A = 0xA3;` (`COM0A1=COM0B1=WGM01=WGM00=1`), `TCCR0B = 0x03;` ($N = 64$), `OCR0A = 50;` ($51 / 256 = 19.92\%$), `OCR0B = 204;` ($205 / 256 = 80.08\%$).
+> - **Pin directions:** `DDRD |= (1 << DDD6) | (1 << DDD5);` (`OC0A = PD6`, `OC0B = PD5`).
+> - **`TCCR0A`:** `[7:6] COM0A1:0 = 10`, `[5:4] COM0B1:0 = 10` (both non-inverting), `[3:2] = 00`, `[1:0] WGM01:0 = 11` (Mode 3) $\implies$ `0b1010_0011` = **`0xA3`**.
+> - **`TCCR0B`:** `WGM02 (b3) = 0`, `CS02:00 (b2:0) = 011` ($N = 64$, giving $16\text{ MHz} / (64 \times 256) = 976.56\ \text{Hz}$) $\implies$ `0b0000_0011` = **`0x03`**.
+> - **Compare values:** $\text{OCR0A} = \text{round}(0.20 \times 256) - 1 = 51 - 1 =$ **`50`** ($51 / 256 = 19.92\%$); $\text{OCR0B} = \text{round}(0.80 \times 256) - 1 = 205 - 1 =$ **`204`** ($205 / 256 = 80.08\%$).
 
 > [!question]- 5. A student forgets `DDRD |= (1 << DDD6);` in the slide 20 program. What shows up on `PD6` on an oscilloscope, and why?
 > **No PWM output** (floating high-impedance input). Enabling `COM0A1:0` routes the Waveform Generator to the pin, but `DDRD` defaults to `0` (input) and still gates the physical output driver.

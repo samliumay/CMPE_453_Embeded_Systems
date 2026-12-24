@@ -188,10 +188,17 @@ $$V_{in}=\frac{V_{cc}\,R_2}{R_1+R_2}$$
 > `DDRD &= ~((1<<PD4)|(1<<PD5)); PORTD |= (1<<PD4)|(1<<PD5);`. `PIND` = `1101 1111` = **`0xDF`**.
 
 > [!question]- 4. `PIND = 0xDF` (PD5 pressed). Evaluate `PIND & (1<<5)`, `!(PIND & (1<<5))`, `PIND && (1<<5)`. Which is the pressed test?
-> `0x00`, `1`, `1`. Second is the pressed test; third is true for any non-zero `PIND`.
+> Expand `PIND = 0xDF = 0b1101_1111` and mask `(1<<5) = 0b0010_0000 = 0x20`:
+> - `PIND & (1<<5)`: `1101 1111 & 0010 0000 = 0000 0000` = **`0x00`** (bit 5 is `0`, pressed).
+> - `!(PIND & (1<<5))`: `!(0x00)` = **`1`** (**correct pressed test** for an active-low button).
+> - `PIND && (1<<5)`: logical AND of two non-zero values (`0xDF` and `0x20`) = **`1`** (wrong: returns true for *any* non-zero `PIND`, even when PD5 is released).
 
 > [!question]- 5. `PINC = 0x2A`. Evaluate `PINC & (1<<3)`, `PINC & _BV(4)`, `bit_is_clear(PINC, 0)`, `bit_is_set(PINC, 5)`.
-> `0x2A` = `0010 1010` $\implies$ **`0x08`**, **`0x00`**, **`1`**, **`0x20`**.
+> Expand `PINC = 0x2A = 0b0010_1010` (bits `5, 3, 1` are `1`; bits `7, 6, 4, 2, 0` are `0`):
+> - `PINC & (1<<3)`: mask `1<<3 = 0x08` (`0000 1000`) $\implies$ `0010 1010 & 0000 1000 = 0000 1000` = **`0x08`**.
+> - `PINC & _BV(4)`: mask `1<<4 = 0x10` (`0001 0000`) $\implies$ `0010 1010 & 0001 0000 = 0000 0000` = **`0x00`**.
+> - `bit_is_clear(PINC, 0)`: `!(PINC & (1<<0))` with mask `1<<0 = 0x01`; bit 0 is `0` $\implies$ **`1`** (true).
+> - `bit_is_set(PINC, 5)`: `PINC & (1<<5)` with mask `1<<5 = 0x20` (`0010 0000`) $\implies$ `0010 1010 & 0010 0000 = 0010 0000` = **`0x20`** (non-zero/true).
 
 > [!question]- 6. `while(1) { if (bit_is_clear(PINB, PB0)) PORTD ^= 0xFF; }` fails to toggle once per press. Why, and how do you fix it?
 > Toggles every loop pass while held (dim, random final state). Track `old_state` and toggle only when `current_state && !old_state`, then set `old_state = current_state`.
